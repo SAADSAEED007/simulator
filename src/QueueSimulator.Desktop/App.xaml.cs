@@ -38,6 +38,7 @@ public partial class App : Application
         services.AddSingleton<ISimulationEngine, DiscreteEventSimulationEngine>();
 
         services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<SimulationRunStatus>();
         services.AddSingleton<CsvExportService>();
         services.AddSingleton<QueueCostCsvExportService>();
         services.AddSingleton<GoodnessOfFitCsvExportService>();

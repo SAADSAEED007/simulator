@@ -9,12 +9,29 @@
             <ComboBox ItemsSource="{Binding AvailableDistributions}"
                       SelectedItem="{Binding DistributionType, UpdateSourceTrigger=PropertyChanged}"
                       Margin="0,0,0,8" />
-            <StackPanel Orientation="Horizontal" Visibility="{Binding IsExponential, Converter={StaticResource BoolVisibility}}">
-                <TextBlock Text="Rate (per selected time unit)" Width="205" VerticalAlignment="Center" />
-                <TextBox Text="{Binding Rate, UpdateSourceTrigger=PropertyChanged}" Width="105" />
+            <TextBlock Text="{Binding TimeUnitDescription}" Style="{StaticResource BodySecondary}" Margin="0,0,0,8" />
+            <StackPanel Visibility="{Binding IsExponential, Converter={StaticResource BoolVisibility}}">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <RadioButton Content="Enter mean" IsChecked="{Binding ExponentialInputIsMean}" Margin="0,0,14,0" />
+                    <RadioButton Content="Enter rate" IsChecked="{Binding ExponentialInputIsRate}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding MeanInputLabel}" Width="205" VerticalAlignment="Center"
+                               Visibility="{Binding ExponentialInputIsMean, Converter={StaticResource BoolVisibility}}" />
+                    <TextBox Text="{Binding ExponentialMeanInputText, UpdateSourceTrigger=PropertyChanged}" Width="105"
+                             Visibility="{Binding ExponentialInputIsMean, Converter={StaticResource BoolVisibility}}" />
+                    <TextBlock Text="{Binding ExponentialRateLabel}" Width="205" VerticalAlignment="Center"
+                               Visibility="{Binding ExponentialInputIsRate, Converter={StaticResource BoolVisibility}}" />
+                    <TextBox Text="{Binding ExponentialRateInputText, UpdateSourceTrigger=PropertyChanged}" Width="105"
+                             Visibility="{Binding ExponentialInputIsRate, Converter={StaticResource BoolVisibility}}" />
+                </StackPanel>
+                <TextBlock Text="{Binding ExponentialRateDescription}" Style="{StaticResource BodySecondary}" Margin="0,5,0,0" />
+                <TextBlock Text="{Binding ExponentialInputValidationMessage}" Style="{StaticResource ErrorStatusText}"
+                           Visibility="{Binding HasExponentialInputError, Converter={StaticResource BoolVisibility}}"
+                           Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsDeterministic, Converter={StaticResource BoolVisibility}}">
-                <TextBlock Text="Duration mean" Width="205" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding MeanInputLabel}" Width="205" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="105" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsUniform, Converter={StaticResource BoolVisibility}}">
@@ -24,13 +41,13 @@
                 <TextBox Text="{Binding Maximum, UpdateSourceTrigger=PropertyChanged}" Width="80" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsNormal, Converter={StaticResource BoolVisibility}}">
-                <TextBlock Text="Mean" Width="90" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding MeanInputLabel}" Width="135" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
                 <TextBlock Text="Std. deviation" Width="95" VerticalAlignment="Center" />
                 <TextBox Text="{Binding StandardDeviation, UpdateSourceTrigger=PropertyChanged}" Width="80" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsGamma, Converter={StaticResource BoolVisibility}}">
-                <TextBlock Text="Mean" Width="90" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding MeanInputLabel}" Width="135" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
                 <TextBlock Text="Variance" Width="75" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Variance, UpdateSourceTrigger=PropertyChanged}" Width="80" />
@@ -38,14 +55,14 @@
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsErlang, Converter={StaticResource BoolVisibility}}">
                 <TextBlock Text="Shape (k)" Width="90" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Shape, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
-                <TextBlock Text="Rate" Width="75" VerticalAlignment="Center" />
+                <TextBlock Text="Phase rate" Width="75" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Rate, UpdateSourceTrigger=PropertyChanged}" Width="80" />
             </StackPanel>
             <StackPanel Visibility="{Binding IsEmpirical, Converter={StaticResource BoolVisibility}}">
                 <TextBlock Text="Observations (comma separated)" Margin="0,4,0,3" />
                 <TextBox Text="{Binding ObservationsText, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
-            <TextBlock Text="Enter finite positive values. Uniform lower bound may be zero." Style="{StaticResource BodySecondary}" Margin="0,8,0,0" />
+            <TextBlock Text="{Binding GuidanceText}" Style="{StaticResource BodySecondary}" Margin="0,8,0,0" TextWrapping="Wrap" />
         </StackPanel>
     </GroupBox>
 </UserControl>

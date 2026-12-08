@@ -6,12 +6,14 @@ using QueueSimulator.Core.Abstractions;
 using QueueSimulator.Core.Enums;
 using QueueSimulator.Core.Events;
 using QueueSimulator.Core.Models;
+using QueueSimulator.Desktop.Services;
 
 namespace QueueSimulator.Desktop.ViewModels;
 
 public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly ISimulationEngine _engine;
+    private readonly SimulationRunStatus? _runStatus;
 
     [ObservableProperty]
     private SimulationState _simulationState;
@@ -70,9 +72,10 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public ObservableCollection<SimulationEvent> UpcomingEvents { get; } = [];
 
-    public DashboardViewModel(ISimulationEngine engine)
+    public DashboardViewModel(ISimulationEngine engine, SimulationRunStatus? runStatus = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+        _runStatus = runStatus;
         RefreshFromEngine();
     }
 
@@ -108,6 +111,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
 
         IsRunning = true;
+        _runStatus?.SetActive(true);
         IsPaused = false;
         _pauseRequested = false;
         _stopRequested = false;
@@ -146,6 +150,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         finally
         {
             IsRunning = false;
+            _runStatus?.SetActive(false);
             IsPaused = false;
             if (latestSnapshot is not null) RefreshFromEngine(latestSnapshot);
         }
