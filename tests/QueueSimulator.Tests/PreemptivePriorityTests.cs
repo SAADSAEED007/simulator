@@ -56,6 +56,44 @@ public sealed class PreemptivePriorityTests
         AssertPriority(stats, 1, 2, 2, 0, .5, .5, 2, 0);
         AssertPriority(stats, 2, 1, 1, 0, 3, 0, 7, 1);
         AssertPriority(stats, 3, 1, 1, 0, 7, 0, 15, 1);
+        Assert.Equal(new double?[] { 1.5, 4, 8 }, stats.PriorityStatistics.OrderBy(p => p.Priority)
+            .Select(p => p.AverageRequiredServiceDuration));
+    }
+
+    [Fact]
+    public void PriorityServiceRequirementIncludesUnfinishedAndInterruptedCustomersExactlyOnce()
+    {
+        SimulationStatistics stats = RunManual([new(1, 0, 10, 3), new(2, 2, 2, 1)], horizon: 4);
+        PriorityStatistics unfinished = Assert.Single(stats.PriorityStatistics, item => item.Priority == 3);
+        PriorityStatistics completed = Assert.Single(stats.PriorityStatistics, item => item.Priority == 1);
+
+        Assert.Equal(1, unfinished.UnfinishedCustomers);
+        Assert.Null(unfinished.AverageWaitingTime);
+        Assert.Equal(10, unfinished.AverageRequiredServiceDuration);
+        Assert.Equal(2, completed.AverageRequiredServiceDuration);
+        Assert.Equal(1, stats.CustomerResults.Single(customer => customer.Id == 1).PreemptionCount);
+    }
+
+    [Fact]
+    public void ConfiguredPriorityClassWithoutArrivalsHasUnavailableMeans()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MM1,
+            ServerCount = 1,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            PriorityProbabilities = new Dictionary<int, double> { [1] = 1, [2] = 0 },
+            FirstArrivalAtTimeZero = true,
+            MaxCustomers = 1,
+            MaxSimulationTime = null,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Exponential, Rate = .5 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Exponential, Rate = 1 }
+        };
+
+        PriorityStatistics emptyClass = Assert.Single(Run(configuration).PriorityStatistics, item => item.Priority == 2);
+        Assert.Equal(0, emptyClass.AdmittedCustomers);
+        Assert.Null(emptyClass.AverageRequiredServiceDuration);
+        Assert.Null(emptyClass.AverageWaitingTime);
     }
 
     [Fact]
@@ -115,6 +153,89 @@ public sealed class PreemptivePriorityTests
         Assert.Equal(1, stats.CustomerResults.Single(c => c.Id == 2).PreemptionCount);
         Assert.Equal(0, stats.CustomerResults.Single(c => c.Id == 3).PreemptionCount);
         Assert.Equal([1, 2, 3, 4, 2, 1], stats.GanttSegments.OrderBy(g => g.StartTime).Select(g => g.CustomerId));
+    }
+
+    [Fact]
+    public void MultiServerPriorityPreemptsLowestPriorityBusyServerAndResumesItsRemainingService()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MGC,
+            ServerCount = 2,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            ManualCustomers = new ManualCustomerDataset(
+            [new(1, 0, 10, 2), new(2, 0, 8, 3), new(3, 1, 1, 1)]),
+            MaxCustomers = null,
+            MaxSimulationTime = null
+        };
+        SimulationStatistics stats = Run(configuration);
+
+        GanttSegment interrupted = Assert.Single(stats.GanttSegments, segment => segment.CustomerId == 2 && segment.WasPreempted);
+        Assert.Equal(2, interrupted.ServerId);
+        Assert.Equal(0, interrupted.StartTime, 10);
+        Assert.Equal(1, interrupted.EndTime, 10);
+        Assert.Equal((2, 9d), (stats.CustomerResults.Single(customer => customer.Id == 2).AssignedServerId!.Value,
+            stats.CustomerResults.Single(customer => customer.Id == 2).DepartureTime!.Value));
+        Assert.Equal(1, stats.CustomerResults.Single(customer => customer.Id == 2).WaitingTime!.Value, 10);
+        Assert.Equal(1, stats.PreemptionCount);
+        Assert.Equal(1, stats.ServerResults.Single(server => server.ServerId == 1).CompletedCustomers);
+        Assert.Equal(2, stats.ServerResults.Single(server => server.ServerId == 2).CompletedCustomers);
+        AssertConservation(stats);
+    }
+
+    [Fact]
+    public void MultiServerPriorityUsesStableServerIdTieBreakWhenVictimPriorityAndStartTimeTie()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MGC,
+            ServerCount = 2,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            ManualCustomers = new ManualCustomerDataset(
+            [new(1, 0, 10, 3), new(2, 0, 8, 3), new(3, 1, 1, 1)]),
+            MaxCustomers = null,
+            MaxSimulationTime = null
+        };
+
+        SimulationStatistics stats = Run(configuration);
+        GanttSegment interrupted = Assert.Single(stats.GanttSegments, segment => segment.WasPreempted);
+
+        Assert.Equal(1, interrupted.ServerId);
+        Assert.Equal(1, interrupted.CustomerId);
+        Assert.Equal(1, stats.CustomerResults.Single(customer => customer.Id == 1).PreemptionCount);
+        Assert.Equal(1, stats.PreemptionCount);
+        AssertConservation(stats);
+    }
+
+    [Fact]
+    public void StochasticMgCWithGeneralServiceAndPriorityRunsReproduciblyAndRecordsPreemptions()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MGC,
+            ServerCount = 2,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            RandomSeed = 42,
+            FirstArrivalAtTimeZero = true,
+            PriorityProbabilities = new Dictionary<int, double> { [1] = .5, [2] = .5 },
+            ArrivalDistribution = new DistributionConfiguration { DistributionType = DistributionType.Exponential, Rate = .5 },
+            ServiceDistribution = new DistributionConfiguration { DistributionType = DistributionType.Uniform, Minimum = 2, Maximum = 4 },
+            MaxCustomers = 100,
+            MaxSimulationTime = null
+        };
+
+        SimulationStatistics first = Run(configuration);
+        SimulationStatistics second = Run(configuration);
+
+        Assert.Equal(100, first.TotalArrivals);
+        Assert.Equal(100, first.CompletedCustomers);
+        Assert.Equal(2, first.ServerResults.Count);
+        Assert.True(first.PreemptionCount > 0);
+        Assert.Equal([1, 2], first.PriorityStatistics.Select(item => item.Priority));
+        Assert.Equal(first.CustomerResults, second.CustomerResults);
+        Assert.Equal(first.GanttSegments, second.GanttSegments);
+        Assert.Equal(first.PriorityStatistics, second.PriorityStatistics);
+        AssertConservation(first);
     }
 
     [Fact]
@@ -225,15 +346,16 @@ public sealed class PreemptivePriorityTests
     }
 
     [Fact]
-    public void PriorityWeightsMustBeExplicitlyValidAndSingleServerOnly()
+    public void PriorityWeightsMustBeExplicitlyValidAndMultiServerConfigurationsAreSupported()
     {
-        Assert.Throws<ArgumentException>(() => new SimulationConfiguration
+        new SimulationConfiguration
         {
+            ModelType = QueueingModelType.MMC,
             Discipline = SchedulingDiscipline.PreemptivePriority,
             ServerCount = 2,
             MaxCustomers = 10,
             MaxSimulationTime = null
-        }.Validate());
+        }.Validate();
         Assert.Throws<ArgumentException>(() => new SimulationConfiguration
         {
             Discipline = SchedulingDiscipline.PreemptivePriority,
@@ -241,13 +363,16 @@ public sealed class PreemptivePriorityTests
             MaxCustomers = 10,
             MaxSimulationTime = null
         }.Validate());
-        Assert.Throws<ArgumentException>(() => new SimulationConfiguration
+        new SimulationConfiguration
         {
-            ModelType = QueueingModelType.MG1,
+            ModelType = QueueingModelType.MGC,
+            ServerCount = 3,
             Discipline = SchedulingDiscipline.PreemptivePriority,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Exponential, Rate = .1 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Uniform, Minimum = 1, Maximum = 2 },
             MaxCustomers = 10,
             MaxSimulationTime = null
-        }.Validate());
+        }.Validate();
     }
 
     [Fact]

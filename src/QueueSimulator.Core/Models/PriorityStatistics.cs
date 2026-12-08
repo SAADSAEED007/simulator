@@ -12,4 +12,5 @@ public sealed record PriorityStatistics(
     double? AverageWaitingTime,
     double? AverageResponseTime,
     double? AverageTurnaroundTime,
+    double? AverageRequiredServiceDuration,
     int TotalPreemptions);

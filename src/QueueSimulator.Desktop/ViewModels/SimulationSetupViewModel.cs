@@ -19,6 +19,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     private readonly ISimulationEngine _engine;
     private readonly IQueueingAnalysisService _analysis;
     private bool _updatingPreview;
+    private bool _updatingModelRules;
     private bool _timeLimitTouched;
     private bool _changingModeTimeHorizon;
     private bool _timeHorizonBeforeManual = true;
@@ -37,7 +38,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     public IReadOnlyList<SchedulingDiscipline> AvailableDisciplines { get; } = Enum.GetValues<SchedulingDiscipline>();
     public IReadOnlyList<SchedulingOption> SchedulingOptions { get; } =
     [new(SchedulingDiscipline.FirstComeFirstServed, "First come, first served (FCFS)"),
-     new(SchedulingDiscipline.PreemptivePriority, "Preemptive priority (resume service)")];
+     new(SchedulingDiscipline.PreemptivePriority, "Preemptive priority")];
     public IReadOnlyList<TimeUnitOption> TimeUnits { get; } = [new("Seconds", 1), new("Minutes", 60), new("Hours", 3600)];
     public IReadOnlyList<ManualExampleOption> ManualExamples { get; } =
     [
@@ -59,12 +60,15 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     public string ServiceDurationColumnHeader => $"Service duration ({SelectedTimeUnit.Name})";
     public bool IsStochasticMode { get => !UseManualDataset; set => UseManualDataset = !value; }
     public bool IsManualMode => UseManualDataset;
+    public bool ShowStochasticModelSettings => !UseManualDataset;
+    public string SettingsSectionTitle => IsManualMode ? "Manual execution settings" : "Model and run settings";
     public bool IsSingleServerModel => SelectedModelType is QueueingModelType.MM1 or QueueingModelType.MG1 or QueueingModelType.GG1;
     public bool IsMultiServerModel => !IsSingleServerModel;
     public string ServerCountDescription => IsSingleServerModel ? "This model uses one server." : "Parallel servers (C)";
 
     [ObservableProperty] private QueueingModelType _selectedModelType = QueueingModelType.MM1;
     [ObservableProperty] private int _serverCount = 1;
+    [ObservableProperty] private int _manualServerCount = 1;
     [ObservableProperty] private SchedulingDiscipline _selectedDiscipline = SchedulingDiscipline.FirstComeFirstServed;
     [ObservableProperty] private TimeUnitOption _selectedTimeUnit = new("Minutes", 60);
     [ObservableProperty] private int _randomSeed = 42;
@@ -120,6 +124,8 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
         OnPropertyChanged(nameof(IsStochasticMode));
         OnPropertyChanged(nameof(ShowStochasticPriorityInputs));
         OnPropertyChanged(nameof(ShowManualPriorityGuidance));
+        OnPropertyChanged(nameof(ShowStochasticModelSettings));
+        OnPropertyChanged(nameof(SettingsSectionTitle));
         if (!_timeLimitTouched)
         {
             _changingModeTimeHorizon = true;
@@ -134,7 +140,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
             }
             _changingModeTimeHorizon = false;
         }
-        UpdatePreview();
+        UpdateModelRules();
     }
     partial void OnUseTimeHorizonChanged(bool value)
     {
@@ -192,6 +198,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
         SelectedModelType = SelectedExample.ModelType;
         SelectedDiscipline = SelectedExample.Discipline;
         ServerCount = SelectedExample.ServerCount;
+        ManualServerCount = SelectedExample.ServerCount;
         UseManualDataset = true;
         ManualCustomers.Clear();
         foreach (ManualCustomerRecord customer in SelectedExample.Customers)
@@ -323,8 +330,8 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
         };
         var config = new SimulationConfiguration
         {
-            ModelType = SelectedModelType,
-            ServerCount = ServerCount,
+            ModelType = UseManualDataset && ManualServerCount > 1 ? QueueingModelType.MMC : SelectedModelType,
+            ServerCount = UseManualDataset ? ManualServerCount : ServerCount,
             Discipline = SelectedDiscipline,
             TimeUnitLabel = SelectedTimeUnit.Name,
             PriorityProbabilities = new System.Collections.ObjectModel.ReadOnlyDictionary<int, double>(priorityProbabilities),
@@ -336,8 +343,8 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
                 ? new ManualCustomerDataset(ManualCustomers.Select(row => new ManualCustomerRecord(
                     row.Id, row.ArrivalTime, row.ServiceDuration, ShowPriorityInputs ? row.Priority : 0)))
                 : null,
-            ArrivalDistribution = ArrivalDistributionEditor.Build(),
-            ServiceDistribution = ServiceDistributionEditor.Build()
+            ArrivalDistribution = ArrivalDistributionEditor.Build(validate: !UseManualDataset),
+            ServiceDistribution = ServiceDistributionEditor.Build(validate: !UseManualDataset)
         };
         config.Validate();
         return config;
@@ -345,15 +352,20 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
 
     private void UpdateModelRules()
     {
+        if (UseManualDataset)
+        {
+            ModelInstruction = "Manual mode uses only the supplied customer rows; choose the number of servers and scheduling discipline below.";
+            UpdatePreview();
+            return;
+        }
         bool generalArrival = SelectedModelType is QueueingModelType.GG1 or QueueingModelType.GGC;
         bool generalService = SelectedModelType is QueueingModelType.MG1 or QueueingModelType.MGC or QueueingModelType.GG1 or QueueingModelType.GGC;
+        string modelInstruction;
         if (SelectedDiscipline == SchedulingDiscipline.PreemptivePriority)
         {
-            generalArrival = false;
-            generalService = false;
-            ModelInstruction = "Preemptive-resume priority supports stochastic M/M/1. Manual priority examples may use supplied service times.";
+            modelInstruction = "Preemptive-resume priority is supported by the selected simulation model. Exact steady-state priority formulas are available only for M/M/1.";
         }
-        else ModelInstruction = SelectedModelType switch
+        else modelInstruction = SelectedModelType switch
         {
             QueueingModelType.MM1 => "M/M/1 requires exponential interarrivals and service times.",
             QueueingModelType.MG1 => "M/G/1 requires exponential interarrivals and a supported general service distribution.",
@@ -364,12 +376,29 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
             _ => string.Empty
         };
 
-        ArrivalDistributionEditor.SetAllowed(generalArrival
-            ? ConcreteDistributions
-            : [DistributionType.Exponential]);
-        ServiceDistributionEditor.SetAllowed(generalService
-            ? ConcreteDistributions
-            : [DistributionType.Exponential]);
+        _updatingModelRules = true;
+        bool arrivalAdjusted;
+        bool serviceAdjusted;
+        try
+        {
+            arrivalAdjusted = ArrivalDistributionEditor.SetAllowed(generalArrival
+                ? ConcreteDistributions
+                : [DistributionType.Exponential]);
+            serviceAdjusted = ServiceDistributionEditor.SetAllowed(generalService
+                ? ConcreteDistributions
+                : [DistributionType.Exponential]);
+        }
+        finally
+        {
+            _updatingModelRules = false;
+        }
+
+        var adjustedInputs = new List<string>();
+        if (arrivalAdjusted) adjustedInputs.Add("arrival");
+        if (serviceAdjusted) adjustedInputs.Add("service");
+        ModelInstruction = adjustedInputs.Count == 0
+            ? modelInstruction
+            : $"{modelInstruction} The selected {string.Join(" and ", adjustedInputs)} distribution was changed to Exponential because {SelectedModelType} requires it. Other distribution parameters were retained.";
         UpdatePreview();
     }
 
@@ -434,7 +463,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     }
 
     private static bool IsConfigurationInputProperty(string? name) => name is
-        nameof(SelectedModelType) or nameof(ServerCount) or nameof(SelectedDiscipline) or nameof(SelectedTimeUnit) or
+        nameof(SelectedModelType) or nameof(ServerCount) or nameof(ManualServerCount) or nameof(SelectedDiscipline) or nameof(SelectedTimeUnit) or
         nameof(RandomSeed) or nameof(UseTimeHorizon) or nameof(MaxSimulationTime) or nameof(UseMaxCustomers) or
         nameof(MaxCustomers) or nameof(FirstArrivalAtTimeZero) or nameof(UseManualDataset) or nameof(SelectedExample) or
         nameof(Priority1Probability) or nameof(Priority2Probability) or nameof(Priority3Probability);
@@ -442,7 +471,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     private void OnDistributionEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
         ValidationMessage = string.Empty;
-        UpdatePreview();
+        if (!_updatingModelRules) UpdatePreview();
     }
 
     private void OnManualCustomersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)

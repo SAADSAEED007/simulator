@@ -42,6 +42,8 @@ public sealed class ServerPool : IServerPool
             .Where(s => !s.IsIdle && s.CurrentCustomer is not null && s.CurrentCustomer.Priority > incomingPriority)
             .OrderByDescending(s => s.CurrentCustomer!.Priority)
             .ThenByDescending(s => s.CurrentServiceStartTime ?? 0)
+            // If victim class and start time tie, choose the lowest server ID deterministically.
+            .ThenBy(s => s.Id)
             .FirstOrDefault();
     }
 

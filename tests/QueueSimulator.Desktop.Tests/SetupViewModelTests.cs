@@ -27,6 +27,20 @@ public sealed class SetupViewModelTests
         setup.SelectedModelType = QueueingModelType.MG1;
         Assert.Equal([DistributionType.Exponential], setup.ArrivalDistributionEditor.AvailableDistributions);
         Assert.Contains(DistributionType.Gamma, setup.ServiceDistributionEditor.AvailableDistributions);
+
+        setup.SelectedModelType = QueueingModelType.MGC;
+        setup.ServerCount = 3;
+        Assert.Equal([DistributionType.Exponential], setup.ArrivalDistributionEditor.AvailableDistributions);
+        Assert.Contains(DistributionType.Gamma, setup.ServiceDistributionEditor.AvailableDistributions);
+
+        setup.SelectedDiscipline = SchedulingDiscipline.PreemptivePriority;
+        setup.ServiceDistributionEditor.DistributionType = DistributionType.Gamma;
+        Assert.Contains(DistributionType.Gamma, setup.ServiceDistributionEditor.AvailableDistributions);
+        Assert.True(setup.IsConfigurationValid);
+        SimulationConfiguration priorityMgc = setup.BuildConfiguration();
+        Assert.Equal(3, priorityMgc.ServerCount);
+        Assert.Equal(DistributionType.Gamma, priorityMgc.ServiceDistribution.DistributionType);
+        Assert.Contains("only for M/M/1", setup.ModelInstruction);
     }
 
     [Fact]

@@ -12,6 +12,10 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
     {
         ArgumentNullException.ThrowIfNull(configuration);
         configuration.ValidateForAnalysis();
+        if (configuration.ManualCustomers is not null)
+        {
+            return ManualDatasetAnalysisUnavailable(configuration);
+        }
         ValidateAnalyticalModelCompatibility(configuration);
 
         DistributionMoments a = DistributionSamplerFactory.Create(configuration.ArrivalDistribution).Moments;
@@ -33,6 +37,7 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
         bool truncatedNormalMoments = configuration.ArrivalDistribution.DistributionType == DistributionType.Normal ||
             configuration.ServiceDistribution.DistributionType == DistributionType.Normal;
 
+        const string priorityTheoryLimitation = "Steady-state priority formulas are implemented only for stochastic M/M/1; this configured priority model is simulation-only for waiting, queue, and system-population metrics.";
         var assumptions = new List<string>
         {
             "Steady-state, lossless queue with independent interarrival and service durations as configured.",
@@ -41,7 +46,9 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
         };
         if (configuration.Discipline == SchedulingDiscipline.PreemptivePriority)
         {
-            assumptions.Add("Priority analysis assumes Poisson arrivals, identical exponential service by class, independent configured class assignment, preemptive-resume, and FIFO within each class.");
+            assumptions.Add(configuration.ModelType == QueueingModelType.MM1
+                ? "M/M/1 priority analysis assumes Poisson arrivals, identical exponential service by class, independent configured class assignment, preemptive-resume, and FIFO within each class."
+                : priorityTheoryLimitation);
         }
         if (truncatedNormalMoments)
         {
@@ -55,6 +62,8 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
         QueueingAnalysisMetric w;
         QueueingAnalysisMetric lq;
         QueueingAnalysisMetric l;
+        bool priorityTheoryUnavailable = configuration.Discipline == SchedulingDiscipline.PreemptivePriority &&
+            configuration.ModelType != QueueingModelType.MM1;
 
         if (stability != QueueStabilityStatus.Stable)
         {
@@ -64,6 +73,17 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
             assumptions.Add(reason);
             method = "Stability assessment; steady-state queue metrics unavailable";
             p0 = pWait = wq = w = lq = l = QueueingAnalysisMetric.NoFiniteSteadyState(reason);
+        }
+        else if (priorityTheoryUnavailable)
+        {
+            assumptions.Add(priorityTheoryLimitation);
+            method = "Priority simulation; steady-state priority theory unavailable for this model";
+            p0 = c == 1
+                ? ApplyMomentClassification(SafeMetric(1 - rho, AnalysisValueStatus.Exact,
+                    "For a stable work-conserving single-server system, empty probability is one minus utilization; priority discipline does not change the busy fraction."), truncatedNormalMoments)
+                : QueueingAnalysisMetric.Unavailable(priorityTheoryLimitation);
+            pWait = wq = QueueingAnalysisMetric.Unavailable(priorityTheoryLimitation);
+            w = lq = l = QueueingAnalysisMetric.Unavailable(priorityTheoryLimitation);
         }
         else
         {
@@ -87,15 +107,24 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
             {
                 assumptions.Add("Priority-class steady-state theory is unavailable for a finite manual customer dataset.");
             }
-            else if (stability == QueueStabilityStatus.Stable)
+            else if (stability == QueueStabilityStatus.Stable && configuration.ModelType == QueueingModelType.MM1)
             {
                 priorityResults = AnalyzePriorityClasses(configuration, a.Mean, s.Mean, rho);
                 priorityStatus = AnalysisValueStatus.Exact;
             }
-            else
+            else if (configuration.ModelType == QueueingModelType.MM1)
             {
                 priorityResults = configuration.PriorityProbabilities.OrderBy(p => p.Key)
                     .Select(p => UnstablePriorityClass(p.Key, p.Value, lambda)).ToList().AsReadOnly();
+                priorityStatus = AnalysisValueStatus.NoFiniteSteadyState;
+            }
+            else if (stability == QueueStabilityStatus.Stable)
+            {
+                assumptions.Add(priorityTheoryLimitation);
+            }
+            else
+            {
+                assumptions.Add("No finite steady-state priority-class metrics exist under critical or overloaded offered traffic.");
                 priorityStatus = AnalysisValueStatus.NoFiniteSteadyState;
             }
         }
@@ -137,11 +166,6 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
         {
             throw new NotSupportedException("The current analytical module does not define non-preemptive priority formulas.");
         }
-        if (configuration.Discipline == SchedulingDiscipline.PreemptivePriority && configuration.ModelType != QueueingModelType.MM1)
-        {
-            throw new ArgumentException("Priority steady-state formulas are implemented for the M/M/1 model only.", nameof(configuration));
-        }
-
         bool arrivalIsExponential = configuration.ArrivalDistribution.DistributionType == DistributionType.Exponential;
         bool serviceIsExponential = configuration.ServiceDistribution.DistributionType == DistributionType.Exponential;
         if ((configuration.ModelType is QueueingModelType.MM1 or QueueingModelType.MMC) &&
@@ -153,6 +177,41 @@ public sealed class QueueingAnalysisService : IQueueingAnalysisService
         {
             throw new ArgumentException($"{configuration.ModelType} analytical theory requires exponential interarrivals.", nameof(configuration));
         }
+    }
+
+    private static QueueingAnalysisResult ManualDatasetAnalysisUnavailable(SimulationConfiguration configuration)
+    {
+        const string note = "Steady-state stochastic theory is unavailable for a finite manual customer dataset.";
+        QueueingAnalysisMetric unavailable = QueueingAnalysisMetric.Unavailable(note);
+        return new QueueingAnalysisResult
+        {
+            ModelType = configuration.ModelType,
+            Discipline = configuration.Discipline,
+            Stability = QueueStabilityStatus.Unavailable,
+            ServerCount = configuration.ServerCount,
+            ArrivalRate = unavailable,
+            ServiceRatePerServer = unavailable,
+            TotalServiceCapacity = unavailable,
+            MeanInterarrivalTime = unavailable,
+            MeanServiceTime = unavailable,
+            ArrivalVariance = unavailable,
+            ServiceVariance = unavailable,
+            ArrivalSquaredCoefficientOfVariation = unavailable,
+            ServiceSquaredCoefficientOfVariation = unavailable,
+            TrafficIntensity = unavailable,
+            ProbabilitySystemEmpty = unavailable,
+            ProbabilityOfWaiting = unavailable,
+            MeanWaitingTime = unavailable,
+            MeanTurnaroundTime = unavailable,
+            MeanQueueLength = unavailable,
+            MeanNumberInSystem = unavailable,
+            ExpectedBusyServers = unavailable,
+            MethodName = "Finite manual dataset; stochastic steady-state analysis unavailable",
+            AssumptionsAndLimitations = [note],
+            PriorityClasses = [],
+            PriorityClassAnalysisStatus = AnalysisValueStatus.Unavailable,
+            HasGeometricStationarySystemSize = false
+        };
     }
 
     public SimulationTheoryComparison Compare(

@@ -208,6 +208,7 @@ public sealed class LiveSimulationTests
         var results = new ResultsViewModel(engine, new CsvExportService(), runStatus);
         var analytics = new AnalyticsViewModel(engine, new SimulationVisualizationDataService(),
             new QueueingAnalysisService(), runStatus);
+        Assert.Equal("Paused snapshot", results.RunStatusLabel);
         Assert.Equal(engine.GetSnapshot().TotalArrivals, results.Customers.Count);
         Assert.Equal(engine.GetSnapshot().TotalArrivals, analytics.TotalArrivals);
         Assert.Equal(engine.GetSnapshot().CompletedCustomers, analytics.CompletedCustomers);

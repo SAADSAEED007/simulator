@@ -1,86 +1,183 @@
 <UserControl x:Class="QueueSimulator.Desktop.Views.ResultsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             DataContextChanged="OnDataContextChanged"
+             Loaded="OnLoaded"
+             Unloaded="OnUnloaded"
              Padding="{StaticResource Space4}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="ResultNumberCell" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,7,0" />
+        </Style>
+    </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Height="38" Padding="12,6" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="Simulation results" Style="{StaticResource PageTitle}" />
-                <TextBlock Text="{Binding Status}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding RunConfigurationSummary}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap" />
             </StackPanel>
-        </DockPanel>
-        <Border Grid.Row="1" Style="{StaticResource CardBorder}">
-            <DataGrid ItemsSource="{Binding Summary}" AutoGenerateColumns="False" IsReadOnly="True"
-                      HeadersVisibility="Column" CanUserSortColumns="False" MinHeight="150" MaxHeight="280"
-                      EnableRowVirtualization="True" EnableColumnVirtualization="True">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Metric" Binding="{Binding Label}" Width="230" />
-                    <DataGridTextColumn Header="Observed value" Binding="{Binding Value}" Width="150" />
-                    <DataGridTextColumn Header="Definition" Binding="{Binding Definition}" Width="*" />
-                </DataGrid.Columns>
-            </DataGrid>
+            <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}"
+                    Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ObservationSummary}" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+                <Border Grid.Column="1" Background="#E0F2FE" BorderBrush="#BAE6FD" BorderThickness="1"
+                        CornerRadius="9" Padding="12,7" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <TextBlock Text="{Binding RunStatusLabel}" Foreground="#075985" FontWeight="SemiBold" />
+                </Border>
+            </Grid>
         </Border>
-        <TabControl Grid.Row="2">
-            <TabItem Header="Customers">
-                <DataGrid ItemsSource="{Binding Customers}" AutoGenerateColumns="False" IsReadOnly="True"
-                          CanUserSortColumns="True" EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                          ScrollViewer.CanContentScroll="True">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="65" />
-                        <DataGridTextColumn Header="Interarrival" Binding="{Binding InterarrivalTime, StringFormat=F4}" Width="95" />
-                        <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalTime, StringFormat=F4}" Width="90" />
-                        <DataGridTextColumn Header="Service required" Binding="{Binding RequiredServiceDuration, StringFormat=F4}" Width="120" />
-                        <DataGridTextColumn Header="Remaining service" Binding="{Binding RemainingServiceTime, StringFormat=F4}" Width="125" />
-                        <DataGridTextColumn Header="Server" Binding="{Binding AssignedServerId}" Width="70" />
-                        <DataGridTextColumn Header="First start" Binding="{Binding FirstServiceStartTime, StringFormat=F4}" Width="95" />
-                        <DataGridTextColumn Header="Departure" Binding="{Binding DepartureTime, StringFormat=F4}" Width="95" />
-                        <DataGridTextColumn Header="Waiting" Binding="{Binding WaitingTime, StringFormat=F4}" Width="90" />
-                        <DataGridTextColumn Header="Turnaround" Binding="{Binding TurnaroundTime, StringFormat=F4}" Width="100" />
-                        <DataGridTextColumn Header="Response" Binding="{Binding ResponseTime, StringFormat=F4}" Width="90" />
-                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
-                        <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="70" />
-                        <DataGridTextColumn Header="Preemptions" Binding="{Binding PreemptionCount}" Width="90" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </TabItem>
-            <TabItem Header="Servers">
-                <DataGrid ItemsSource="{Binding Servers}" AutoGenerateColumns="False" IsReadOnly="True"
-                          EnableRowVirtualization="True" EnableColumnVirtualization="True">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Server" Binding="{Binding ServerId}" Width="100" />
-                        <DataGridTextColumn Header="Completed" Binding="{Binding CompletedCustomers}" Width="120" />
-                        <DataGridTextColumn Header="Busy time" Binding="{Binding BusyTime, StringFormat=F4}" Width="150" />
-                        <DataGridTextColumn Header="Idle time" Binding="{Binding IdleTime, StringFormat=F4}" Width="150" />
-                        <DataGridTextColumn Header="Utilization" Binding="{Binding Utilization, StringFormat=P2}" Width="150" />
-                        <DataGridCheckBoxColumn Header="Busy at observation end" Binding="{Binding IsBusyAtObservationEnd}" Width="180" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </TabItem>
-            <TabItem Header="Priority classes" IsEnabled="{Binding IsPriorityRun}">
-                <DataGrid ItemsSource="{Binding Priorities}" AutoGenerateColumns="False" IsReadOnly="True"
-                          EnableRowVirtualization="True" EnableColumnVirtualization="True">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="100" />
-                        <DataGridTextColumn Header="Admitted" Binding="{Binding AdmittedCustomers}" Width="110" />
-                        <DataGridTextColumn Header="Completed" Binding="{Binding CompletedCustomers}" Width="110" />
-                        <DataGridTextColumn Header="Unfinished" Binding="{Binding UnfinishedCustomers}" Width="110" />
-                        <DataGridTextColumn Header="Mean total waiting" Binding="{Binding AverageWaitingTime, StringFormat=F4}" Width="160" />
-                        <DataGridTextColumn Header="Mean response" Binding="{Binding AverageResponseTime, StringFormat=F4}" Width="140" />
-                        <DataGridTextColumn Header="Mean turnaround" Binding="{Binding AverageTurnaroundTime, StringFormat=F4}" Width="160" />
-                        <DataGridTextColumn Header="Preemptions" Binding="{Binding TotalPreemptions}" Width="110" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </TabItem>
-        </TabControl>
-        <WrapPanel Grid.Row="3" Margin="0,12,0,0" VerticalAlignment="Center">
-            <TextBlock Text="CSV export:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource MutedTextBrush}" />
-            <Button Content="Customers" Command="{Binding ExportCustomersCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
-            <Button Content="Servers" Command="{Binding ExportServersCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
-            <Button Content="Priority classes" Command="{Binding ExportPrioritiesCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
-            <Button Content="Summary" Command="{Binding ExportSummaryCommand}" Style="{StaticResource SecondaryButton}" />
-        </WrapPanel>
+
+        <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,8">
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <StackPanel ToolTip="Wq: observed mean total waiting time for completed customers.">
+                    <TextBlock Text="Average waiting (Wq)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding WaitingDisplay}" Style="{StaticResource MetricValueSecondary}" />
+                    <TextBlock Style="{StaticResource MetricDescription}" TextWrapping="Wrap"><Run Text="Observed · completed customers · " /><Run Text="{Binding TimeUnit}" /></TextBlock>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <StackPanel ToolTip="W: observed mean time from arrival to departure for completed customers.">
+                    <TextBlock Text="Time in system (W)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding TurnaroundDisplay}" Style="{StaticResource MetricValueSecondary}" />
+                    <TextBlock Style="{StaticResource MetricDescription}" TextWrapping="Wrap"><Run Text="Observed · completed customers · " /><Run Text="{Binding TimeUnit}" /></TextBlock>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <StackPanel ToolTip="Lq: time-weighted mean number of customers waiting, excluding service.">
+                    <TextBlock Text="Average queue length (Lq)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding QueueDisplay}" Style="{StaticResource MetricValueSecondary}" />
+                    <TextBlock Text="Observed · time-weighted · waiting customers" Style="{StaticResource MetricDescription}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <StackPanel ToolTip="Observed busy server capacity divided by configured capacity-time; this is utilization, not theoretical rho.">
+                    <TextBlock Text="Observed utilization" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding UtilizationDisplay}" Style="{StaticResource MetricValueSecondary}" />
+                    <TextBlock Text="Observed · configured server capacity" Style="{StaticResource MetricDescription}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Grid Grid.Row="3" MinHeight="150">
+            <TabControl Visibility="{Binding HasObservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TabItem Header="Customers">
+                    <DataGrid x:Name="CustomersGrid" ItemsSource="{Binding Customers}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              RowHeight="30" ColumnHeaderHeight="36"
+                              ToolTip="Total waiting sums all waiting intervals, including waits after preemption. Response is first service start minus arrival; first start to departure may include interrupted service."
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              ScrollViewer.CanContentScroll="True" FrozenColumnCount="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Customer ID" Binding="{Binding Id}" Width="82" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Interarrival" Binding="{Binding InterarrivalTime, StringFormat=F4, TargetNullValue=—}" Width="98" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalTime, StringFormat=F4}" Width="92" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Service required" Binding="{Binding RequiredServiceDuration, StringFormat=F4}" Width="118" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="First start" Binding="{Binding FirstServiceStartTime, StringFormat=F4, TargetNullValue=—}" Width="98" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Departure" Binding="{Binding DepartureTime, StringFormat=F4, TargetNullValue=—}" Width="98" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Total waiting" Binding="{Binding WaitingTime, StringFormat=F4, TargetNullValue=—}" Width="105" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Turnaround" Binding="{Binding TurnaroundTime, StringFormat=F4, TargetNullValue=—}" Width="100" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Response" Binding="{Binding ResponseTime, StringFormat=F4, TargetNullValue=—}" Width="92" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Server" Binding="{Binding AssignedServerId, TargetNullValue=—}" Width="72" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
+                            <DataGridTextColumn Header="Remaining service" Binding="{Binding RemainingServiceTime, StringFormat=F4}" Width="125" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn x:Name="PriorityCustomerColumn" Header="Priority" Binding="{Binding Priority}" Width="75" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn x:Name="PreemptionCustomerColumn" Header="Preemptions" Binding="{Binding PreemptionCount}" Width="95" ElementStyle="{StaticResource ResultNumberCell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Servers">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="Time values use the configured simulation unit." Style="{StaticResource BodySecondary}" Margin="10,8,0,4" />
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding Servers}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" EnableRowVirtualization="True" EnableColumnVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Server ID" Binding="{Binding ServerId}" Width="100" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Completed customers" Binding="{Binding CompletedCustomers}" Width="170" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Busy time" Binding="{Binding BusyTime, StringFormat=F4}" Width="140" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Idle time" Binding="{Binding IdleTime, StringFormat=F4}" Width="140" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Utilization" Binding="{Binding Utilization, StringFormat=P2}" Width="130" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridCheckBoxColumn Header="Busy at observation end" Binding="{Binding IsBusyAtObservationEnd}" Width="190" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Priority classes" Visibility="{Binding IsPriorityRun, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="Priority 1 is highest. Service requirements include all admitted customers; waiting, response, and turnaround averages use completed customers." Style="{StaticResource BodySecondary}" Margin="10,8,0,4" TextWrapping="Wrap" />
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding Priorities}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" EnableRowVirtualization="True" EnableColumnVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="72" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Admitted" Binding="{Binding AdmittedCustomers}" Width="78" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Completed" Binding="{Binding CompletedCustomers}" Width="82" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Unfinished" Binding="{Binding UnfinishedCustomers}" Width="82" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Mean total waiting" Binding="{Binding AverageWaitingTime, StringFormat=F4, TargetNullValue=—}" Width="125" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Mean response" Binding="{Binding AverageResponseTime, StringFormat=F4, TargetNullValue=—}" Width="110" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Mean turnaround" Binding="{Binding AverageTurnaroundTime, StringFormat=F4, TargetNullValue=—}" Width="125" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Mean service requirement" Binding="{Binding AverageRequiredServiceDuration, StringFormat=F4, TargetNullValue=—}" Width="165" ElementStyle="{StaticResource ResultNumberCell}" />
+                                <DataGridTextColumn Header="Preemptions" Binding="{Binding TotalPreemptions}" Width="85" ElementStyle="{StaticResource ResultNumberCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Summary" IsEnabled="{Binding HasConfiguration}">
+                    <DataGrid ItemsSource="{Binding Summary}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserSortColumns="False" RowHeight="30" ColumnHeaderHeight="36"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Statistic" Binding="{Binding Label}" Width="205" />
+                            <DataGridTextColumn Header="Observed value" Binding="{Binding Value}" Width="125" ElementStyle="{StaticResource ResultNumberCell}" />
+                            <DataGridTextColumn Header="Definition / cohort" Binding="{Binding Definition}" Width="*" MinWidth="220" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+            </TabControl>
+
+            <Border Style="{StaticResource CardBorder}" Padding="24" Margin="0,4"
+                    Visibility="{Binding ShowEmptyState, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding EmptyStateMessage}" Style="{StaticResource SectionTitle}" TextAlignment="Center" TextWrapping="Wrap" />
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Button Content="Simulation Setup" Command="{Binding NavigateToSetupCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
+                                Visibility="{Binding ShowSetupEmptyAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Button Content="Open Live Simulation" Command="{Binding NavigateToDashboardCommand}" Style="{StaticResource SecondaryButton}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <DockPanel Grid.Row="4" Margin="0,8,0,0" LastChildFill="False">
+            <TextBlock Text="Export CSV" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource MutedTextBrush}" />
+            <Button Content="Customers" Command="{Binding ExportCustomersCommand}" IsEnabled="{Binding CanExportResults}"
+                    Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" />
+            <Button Content="Servers" Command="{Binding ExportServersCommand}" IsEnabled="{Binding CanExportResults}"
+                    Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" />
+            <Button Content="Priority classes" Command="{Binding ExportPrioritiesCommand}" IsEnabled="{Binding CanExportPriorities}"
+                    Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" />
+            <Button Content="Summary" Command="{Binding ExportSummaryCommand}" IsEnabled="{Binding CanExportResults}"
+                    Style="{StaticResource SecondaryButton}" />
+        </DockPanel>
     </Grid>
 </UserControl>

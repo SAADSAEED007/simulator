@@ -79,13 +79,23 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
 
         _serverPool.Reset(configuration.ServerCount);
         _statisticsCollector.Reset();
+        IEnumerable<int> priorityClasses = configuration.Discipline == SchedulingDiscipline.PreemptivePriority
+            ? configuration.ManualCustomers is null
+                ? configuration.PriorityProbabilities.Keys
+                : configuration.ManualCustomers.Customers.Select(customer => customer.Priority).Distinct()
+            : [];
+        _statisticsCollector.SetPriorityClasses(priorityClasses);
         _trace.Clear();
         _manualCustomers.Clear();
         TerminationReason = SimulationTerminationReason.None;
 
         _randomSource = new SeededRandomSource(configuration.RandomSeed);
-        _arrivalSampler = _injectedArrivalSampler ?? DistributionSamplerFactory.Create(configuration.ArrivalDistribution);
-        _serviceSampler = _injectedServiceSampler ?? DistributionSamplerFactory.Create(configuration.ServiceDistribution);
+        _arrivalSampler = configuration.ManualCustomers is null
+            ? _injectedArrivalSampler ?? DistributionSamplerFactory.Create(configuration.ArrivalDistribution)
+            : null;
+        _serviceSampler = configuration.ManualCustomers is null
+            ? _injectedServiceSampler ?? DistributionSamplerFactory.Create(configuration.ServiceDistribution)
+            : null;
 
         _nextEventSequence = 0;
         _nextCustomerId = 1;
@@ -136,7 +146,8 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
 
     public bool Step()
     {
-        if (Configuration is null || _randomSource is null || _arrivalSampler is null || _serviceSampler is null)
+        if (Configuration is null || _randomSource is null ||
+            (Configuration.ManualCustomers is null && (_arrivalSampler is null || _serviceSampler is null)))
         {
             throw new InvalidOperationException("Simulation engine must be initialized before stepping.");
         }

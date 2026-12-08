@@ -11,6 +11,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
 
     public IReadOnlyList<DistributionType> AvailableDistributions { get; private set; } =
         Enum.GetValues<DistributionType>().Where(type => type != DistributionType.General).ToArray();
+    public IReadOnlyList<DistributionDisplayOption> DistributionOptions { get; private set; } = [];
 
     public string EditorTitle { get; }
     public bool IsArrivalDistribution { get; }
@@ -91,6 +92,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     {
         EditorTitle = editorTitle;
         IsArrivalDistribution = isArrivalDistribution;
+        SetAllowed(Enum.GetValues<DistributionType>().Where(type => type != DistributionType.General));
         Rate = initialRate;
         SetCanonicalRate(initialRate, updateMeanText: true);
     }
@@ -164,12 +166,27 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(GuidanceText));
     }
 
-    public void SetAllowed(IEnumerable<DistributionType> types)
+    public bool SetAllowed(IEnumerable<DistributionType> types)
     {
         _allowed = types.ToHashSet();
+        if (_allowed.Count == 0)
+            throw new ArgumentException("At least one distribution must be allowed.", nameof(types));
+
+        bool selectionAdjusted = !_allowed.Contains(DistributionType);
+        if (selectionAdjusted)
+        {
+            DistributionType = _allowed.Contains(DistributionType.Exponential)
+                ? DistributionType.Exponential
+                : _allowed.OrderBy(type => type).First();
+        }
+
         AvailableDistributions = Enum.GetValues<DistributionType>()
             .Where(type => type != DistributionType.General && _allowed.Contains(type)).ToArray();
+        DistributionOptions = AvailableDistributions.Select(type => new DistributionDisplayOption(type,
+            type == DistributionType.Exponential && IsArrivalDistribution ? "Exponential (Poisson arrivals)" : type.ToString())).ToArray();
         OnPropertyChanged(nameof(AvailableDistributions));
+        OnPropertyChanged(nameof(DistributionOptions));
+        return selectionAdjusted;
     }
 
     public void SetTimeUnitLabel(string label)
@@ -187,9 +204,9 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
 
     public bool IsAllowed => _allowed.Contains(DistributionType);
 
-    public DistributionConfiguration Build()
+    public DistributionConfiguration Build(bool validate = true)
     {
-        if (DistributionType == DistributionType.Exponential && HasExponentialInputError)
+        if (validate && DistributionType == DistributionType.Exponential && HasExponentialInputError)
             throw new ArgumentException(ExponentialInputValidationMessage);
 
         var config = new DistributionConfiguration
@@ -202,9 +219,9 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
             Minimum = Minimum,
             Maximum = Maximum,
             Shape = Shape,
-            Observations = DistributionType == DistributionType.Empirical ? ParseObservations() : null
+            Observations = validate && DistributionType == DistributionType.Empirical ? ParseObservations() : null
         };
-        config.Validate(nameof(DistributionType));
+        if (validate) config.Validate(nameof(DistributionType));
         return config;
     }
 
@@ -304,3 +321,5 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(ExponentialRateDescription));
     }
 }
+
+public sealed record DistributionDisplayOption(DistributionType Type, string DisplayName);

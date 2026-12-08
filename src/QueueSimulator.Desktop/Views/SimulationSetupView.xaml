@@ -26,19 +26,24 @@
 
             <Border Style="{StaticResource CardBorder}">
                 <StackPanel>
-                    <TextBlock Text="Model and run settings" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding SettingsSectionTitle}" Style="{StaticResource SectionTitle}" />
                     <WrapPanel>
-                        <StackPanel Width="250" Margin="0,0,16,8">
+                        <StackPanel Width="250" Margin="0,0,16,8" Visibility="{Binding IsStochasticMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="Queueing model" Style="{StaticResource FieldLabel}" />
                             <ComboBox ItemsSource="{Binding AvailableModels}" DisplayMemberPath="DisplayName"
                                       SelectedValuePath="ModelType" SelectedValue="{Binding SelectedModelType, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
-                        <StackPanel Width="240" Margin="0,0,16,8">
+                        <StackPanel Width="220" Margin="0,0,16,8">
                             <TextBlock Text="Scheduling discipline" Style="{StaticResource FieldLabel}" />
                             <ComboBox ItemsSource="{Binding SchedulingOptions}" DisplayMemberPath="DisplayName"
+                                      ToolTip="Preemptive priority: a newly arriving higher-priority customer interrupts lower-priority service, which later resumes its remaining service. Priority 1 is highest."
                                       SelectedValuePath="Discipline" SelectedValue="{Binding SelectedDiscipline}" />
                         </StackPanel>
-                        <StackPanel Width="110" Margin="0,0,16,8">
+                        <StackPanel Width="110" Margin="0,0,16,8" Visibility="{Binding IsManualMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Servers" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding ManualServerCount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="110" Margin="0,0,16,8" Visibility="{Binding IsStochasticMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="Servers (C)" Style="{StaticResource FieldLabel}" />
                             <TextBox Text="{Binding ServerCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsMultiServerModel}" />
                         </StackPanel>
@@ -47,7 +52,8 @@
                             <ComboBox ItemsSource="{Binding TimeUnits}" SelectedItem="{Binding SelectedTimeUnit}" />
                         </StackPanel>
                     </WrapPanel>
-                    <TextBlock Text="{Binding ModelInstruction}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ModelInstruction}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap"
+                               Visibility="{Binding IsStochasticMode, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
             </Border>
 
@@ -83,7 +89,7 @@
             <Border Style="{StaticResource CardBorder}" Visibility="{Binding ShowStochasticPriorityInputs, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel>
                     <TextBlock Text="Stochastic priority assignment" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="Lower numeric value is higher priority. Probabilities must be non-negative and sum to 1."
+                        <TextBlock Text="Priority 1 is highest. Probabilities must be non-negative and sum to 1."
                                Style="{StaticResource BodySecondary}" Margin="0,0,0,8" TextWrapping="Wrap" />
                     <WrapPanel>
                         <TextBlock Text="P1" VerticalAlignment="Center" Margin="0,0,5,0"/><TextBox Width="85" Text="{Binding Priority1Probability, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,12,0"/>
@@ -105,7 +111,7 @@
                         <Button Content="Import CSV" Command="{Binding ImportManualCsvCommand}" Margin="0,0,8,8" />
                     </WrapPanel>
                     <TextBlock Text="Arrival and service values in the table use the selected simulation time unit." Style="{StaticResource BodySecondary}" Margin="0,0,0,6" />
-                    <TextBlock Text="Lower numeric value is higher priority; each row supplies its own priority." Style="{StaticResource BodySecondary}" Margin="0,0,0,6"
+                    <TextBlock Text="Priority 1 is highest; each row supplies its own priority." Style="{StaticResource BodySecondary}" Margin="0,0,0,6"
                                Visibility="{Binding ShowManualPriorityGuidance, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <DataGrid x:Name="ManualCustomersGrid" ItemsSource="{Binding ManualCustomers}" SelectedItem="{Binding SelectedManualCustomer}"
                               AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="150" MaxHeight="300"

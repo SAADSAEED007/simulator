@@ -31,10 +31,10 @@ public sealed class CsvExportService
 
     public void ExportPriorities(string path, IEnumerable<PriorityStatistics> priorities, string timeUnit)
     {
-        var rows = new List<string> { Header($"Priority,Admitted,Completed,Unfinished,Mean total waiting ({timeUnit}),Mean response ({timeUnit}),Mean turnaround ({timeUnit}),Preemptions") };
+        var rows = new List<string> { Header($"Priority,Admitted,Completed,Unfinished,Mean total waiting ({timeUnit}),Mean response ({timeUnit}),Mean turnaround ({timeUnit}),Mean service requirement ({timeUnit}),Preemptions") };
         rows.AddRange(priorities.Select(item => string.Join(",", N(item.Priority), N(item.AdmittedCustomers),
             N(item.CompletedCustomers), N(item.UnfinishedCustomers), N(item.AverageWaitingTime),
-            N(item.AverageResponseTime), N(item.AverageTurnaroundTime), N(item.TotalPreemptions))));
+            N(item.AverageResponseTime), N(item.AverageTurnaroundTime), N(item.AverageRequiredServiceDuration), N(item.TotalPreemptions))));
         Write(path, rows);
     }
 

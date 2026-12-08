@@ -11,6 +11,8 @@ public sealed class StatisticsCollector : IStatisticsCollector
 {
     private readonly List<Customer> _completedCustomers = [];
     private readonly Dictionary<int, Customer> _allCustomers = [];
+    private readonly Dictionary<int, int> _serverCompletionCounts = [];
+    private readonly HashSet<int> _configuredPriorities = [];
     private readonly List<GanttSegment> _ganttSegments = [];
     private readonly Dictionary<int, (int CustomerId, double StartTime, int Priority)> _activeSegments = new();
 
@@ -36,6 +38,8 @@ public sealed class StatisticsCollector : IStatisticsCollector
     {
         _completedCustomers.Clear();
         _allCustomers.Clear();
+        _serverCompletionCounts.Clear();
+        _configuredPriorities.Clear();
         _ganttSegments.Clear();
         _activeSegments.Clear();
         _totalArrivals = 0;
@@ -54,6 +58,13 @@ public sealed class StatisticsCollector : IStatisticsCollector
         _waitedCustomerIds.Clear();
         _waitingArrivalCandidates.Clear();
         _finalizedActiveServers.Clear();
+    }
+
+    public void SetPriorityClasses(IEnumerable<int> priorities)
+    {
+        ArgumentNullException.ThrowIfNull(priorities);
+        _configuredPriorities.Clear();
+        _configuredPriorities.UnionWith(priorities);
     }
 
     public void RecordArrival(Customer customer, double time)
@@ -119,6 +130,7 @@ public sealed class StatisticsCollector : IStatisticsCollector
     {
         ArgumentNullException.ThrowIfNull(customer);
         _completedCustomers.Add(customer);
+        _serverCompletionCounts[serverId] = _serverCompletionCounts.GetValueOrDefault(serverId) + 1;
         UpdateSystemCount(-1, time);
 
         if (_activeSegments.Remove(serverId, out var segment))
@@ -242,7 +254,7 @@ public sealed class StatisticsCollector : IStatisticsCollector
                 : 0);
             busy = Math.Clamp(busy, 0, currentTime);
             List<GanttSegment> segments = ganttSegments.Where(g => g.ServerId == server.Id).ToList();
-            int completions = _completedCustomers.Count(c => segments.Any(s => s.CustomerId == c.Id));
+            int completions = _serverCompletionCounts.GetValueOrDefault(server.Id);
             return new ServerResult(server.Id, completions, busy, Math.Max(0, currentTime - busy),
                 currentTime > 0 ? busy / currentTime : 0, segments.AsReadOnly(), !server.IsIdle);
         }).ToList().AsReadOnly();
@@ -266,21 +278,24 @@ public sealed class StatisticsCollector : IStatisticsCollector
                 c.Priority,
                 c.PreemptionCount))
             .ToList();
-        IReadOnlyList<PriorityStatistics> priorityStatistics = _allCustomers.Values
-            .GroupBy(customer => customer.Priority)
-            .OrderBy(group => group.Key)
-            .Select(group =>
+        var customersByPriority = _allCustomers.Values.GroupBy(customer => customer.Priority)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        IReadOnlyList<PriorityStatistics> priorityStatistics = _configuredPriorities
+            .Union(customersByPriority.Keys)
+            .Order()
+            .Select(priority =>
             {
-                Customer[] admitted = group.ToArray();
+                Customer[] admitted = customersByPriority.GetValueOrDefault(priority) ?? [];
                 Customer[] completed = admitted.Where(customer => customer.Status == QueueSimulator.Core.Enums.CustomerStatus.Completed).ToArray();
                 return new PriorityStatistics(
-                    group.Key,
+                    priority,
                     admitted.Length,
                     completed.Length,
                     admitted.Length - completed.Length,
                     completed.Length > 0 ? completed.Average(customer => customer.WaitingTime!.Value) : null,
                     completed.Length > 0 ? completed.Average(customer => customer.ResponseTime!.Value) : null,
                     completed.Length > 0 ? completed.Average(customer => customer.TurnaroundTime!.Value) : null,
+                    admitted.Length > 0 ? admitted.Average(customer => customer.ServiceDuration) : null,
                     admitted.Sum(customer => customer.PreemptionCount));
             })
             .ToList()

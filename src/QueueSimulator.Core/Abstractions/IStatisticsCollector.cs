@@ -9,6 +9,8 @@ public interface IStatisticsCollector
 {
     void Reset();
 
+    void SetPriorityClasses(IEnumerable<int> priorities);
+
     void RecordArrival(Customer customer, double time);
 
     void RecordWaitingArrival(Customer customer);

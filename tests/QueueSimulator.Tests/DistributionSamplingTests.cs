@@ -101,6 +101,22 @@ public sealed class DistributionSamplingTests
     }
 
     [Fact]
+    public void PositiveTruncatedNormalHasFiniteMomentsAndSamplesAtWideScales()
+    {
+        var sampler = new NormalSampler(1e100, 1e99);
+        DistributionMoments moments = sampler.Moments;
+        var random = new SeededRandomSource(904);
+
+        Assert.True(double.IsFinite(moments.Mean) && moments.Mean > 0);
+        Assert.True(double.IsFinite(moments.Variance) && moments.Variance > 0);
+        for (int i = 0; i < 100; i++)
+        {
+            double sample = sampler.Sample(random);
+            Assert.True(double.IsFinite(sample) && sample > 0);
+        }
+    }
+
+    [Fact]
     public void InvalidRandomBoundaryIsRejected()
     {
         var sampler = new ExponentialSampler(1);

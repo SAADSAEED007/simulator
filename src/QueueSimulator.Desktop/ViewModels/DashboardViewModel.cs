@@ -155,6 +155,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     partial void OnIsPausedChanged(bool value)
     {
+        _runStatus.SetPaused(value);
         DisplayState = GetHumanState(SimulationState);
         PauseCommand.NotifyCanExecuteChanged();
         ResumeCommand.NotifyCanExecuteChanged();
@@ -287,6 +288,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             latestSnapshot = final.Statistics;
             RefreshFromSnapshot(final);
             _hasStopped = _stopRequested || _runStatus.ShutdownStopRequested;
+            _runStatus.SetStopped(_hasStopped);
             IsFinalSnapshot = true;
             TerminationSummary = DescribeTermination(final);
             StatusMessage = string.Empty;
@@ -378,6 +380,8 @@ public sealed partial class DashboardViewModel : ObservableObject
         if (!confirmed) return;
 
         lock (_runStatus.SyncRoot) _engine.Initialize(configuration);
+        _runStatus.SetStopped(false);
+        _runStatus.SetPaused(false);
         _hasStopped = false;
         _hasFaulted = false;
         _faultMessage = null;

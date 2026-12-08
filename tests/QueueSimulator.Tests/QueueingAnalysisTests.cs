@@ -179,6 +179,27 @@ public sealed class QueueingAnalysisTests
     }
 
     [Fact]
+    public void MultiServerPriorityAnalysisDoesNotPresentFcfsApproximationAsPriorityTheory()
+    {
+        SimulationConfiguration config = Config(QueueingModelType.MGC, 3,
+            Exponential(.2), Gamma(3, 2), SchedulingDiscipline.PreemptivePriority);
+
+        QueueingAnalysisResult result = _analysis.Analyze(config);
+
+        Assert.Equal(QueueStabilityStatus.Stable, result.Stability);
+        Assert.Equal(AnalysisValueStatus.Exact, result.TrafficIntensity.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilitySystemEmpty.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilityOfWaiting.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanTurnaroundTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanQueueLength.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanNumberInSystem.Status);
+        Assert.Empty(result.PriorityClasses);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.PriorityClassAnalysisStatus);
+        Assert.Contains(result.AssumptionsAndLimitations, note => note.Contains("simulation-only for waiting", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void ZeroProbabilityClassesAreRetainedButExcludedFromWeightedPriorityAverages()
     {
         SimulationConfiguration config = new()
@@ -220,6 +241,9 @@ public sealed class QueueingAnalysisTests
         Assert.Empty(result.PriorityClasses);
         Assert.Equal(AnalysisValueStatus.Unavailable, result.PriorityClassAnalysisStatus);
         Assert.Contains(result.AssumptionsAndLimitations, x => x.Contains("unavailable for a finite manual customer dataset"));
+        Assert.Equal(QueueStabilityStatus.Unavailable, result.Stability);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilitySystemEmpty.Status);
     }
 
     [Theory]
@@ -263,6 +287,30 @@ public sealed class QueueingAnalysisTests
         Assert.Equal(AnalysisValueStatus.Exact, mgc.MeanWaitingTime.Status);
         Assert.Equal(AnalysisValueStatus.Exact, ggc.MeanWaitingTime.Status);
         Assert.Equal(AnalysisValueStatus.Exact, gg1Poisson.MeanWaitingTime.Status);
+    }
+
+    [Fact]
+    public void UnitScvFromNonExponentialInputsDoesNotPromoteMultiServerApproximationToExactTheory()
+    {
+        double[] unitScvObservations = [1, 1, 4 + 3 * Math.Sqrt(2)];
+        var empirical = new DistributionConfiguration
+        {
+            DistributionType = DistributionType.Empirical,
+            Observations = unitScvObservations
+        };
+
+        QueueingAnalysisResult mgc = _analysis.Analyze(Config(QueueingModelType.MGC, 2,
+            Exponential(.1), empirical));
+        QueueingAnalysisResult ggc = _analysis.Analyze(Config(QueueingModelType.GGC, 2,
+            empirical, empirical));
+
+        Assert.Equal(1, V(mgc.ServiceSquaredCoefficientOfVariation), 10);
+        Assert.Equal(AnalysisValueStatus.Approximate, mgc.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, mgc.ProbabilitySystemEmpty.Status);
+        Assert.Equal(1, V(ggc.ArrivalSquaredCoefficientOfVariation), 10);
+        Assert.Equal(1, V(ggc.ServiceSquaredCoefficientOfVariation), 10);
+        Assert.Equal(AnalysisValueStatus.Approximate, ggc.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, ggc.ProbabilityOfWaiting.Status);
     }
 
     [Fact]
@@ -365,7 +413,7 @@ public sealed class QueueingAnalysisTests
     }
 
     [Fact]
-    public void AnalysisRejectsModelDistributionCombinationsThatWouldMisstateTheory()
+    public void ManualDatasetDoesNotReceiveTheoryFromUnusedDistributions()
     {
         SimulationConfiguration invalidMm1 = new()
         {
@@ -377,7 +425,11 @@ public sealed class QueueingAnalysisTests
             ArrivalDistribution = Deterministic(2),
             ServiceDistribution = Deterministic(1)
         };
-        Assert.Throws<ArgumentException>(() => _analysis.Analyze(invalidMm1));
+        QueueingAnalysisResult manual = _analysis.Analyze(invalidMm1);
+        Assert.Equal(QueueStabilityStatus.Unavailable, manual.Stability);
+        Assert.Equal(AnalysisValueStatus.Unavailable, manual.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, manual.ArrivalRate.Status);
+        Assert.Contains(manual.AssumptionsAndLimitations, note => note.Contains("finite manual customer dataset"));
         Assert.Throws<NotSupportedException>(() => _analysis.Analyze(Config(QueueingModelType.MG1, 1,
             Exponential(.1), Uniform(1, 2), SchedulingDiscipline.NonPreemptivePriority)));
     }
@@ -445,6 +497,31 @@ public sealed class QueueingAnalysisTests
         SimulationTheoryComparison comparison = _analysis.Compare(stats, theory);
         Assert.Equal(40, comparison.Metrics.Single(m => m.MetricName == "Mean turnaround time").ReferenceValue!.Value, 10);
         Assert.DoesNotContain(comparison.Metrics, m => m.MetricName.Contains("response", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void StableMm1PriorityProvidesExactEmptyProbabilityButNoUnsupportedWaitProbability()
+    {
+        QueueingAnalysisResult result = _analysis.Analyze(Config(QueueingModelType.MM1, 1,
+            Exponential(.1), Exponential(.125), SchedulingDiscipline.PreemptivePriority));
+
+        Assert.Equal(.2, V(result.ProbabilitySystemEmpty), 12);
+        Assert.Equal(AnalysisValueStatus.Exact, result.ProbabilitySystemEmpty.Status);
+        Assert.Null(result.ProbabilityOfWaiting.Value);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilityOfWaiting.Status);
+    }
+
+    [Fact]
+    public void StableNonMarkovSingleServerPriorityProvidesOnlyExactEmptyProbability()
+    {
+        QueueingAnalysisResult result = _analysis.Analyze(Config(QueueingModelType.GG1, 1,
+            Uniform(8, 12), Uniform(6, 10), SchedulingDiscipline.PreemptivePriority));
+
+        Assert.Equal(.8, V(result.TrafficIntensity), 12);
+        Assert.Equal(.2, V(result.ProbabilitySystemEmpty), 12);
+        Assert.Equal(AnalysisValueStatus.Exact, result.ProbabilitySystemEmpty.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilityOfWaiting.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanWaitingTime.Status);
     }
 
     [Fact]

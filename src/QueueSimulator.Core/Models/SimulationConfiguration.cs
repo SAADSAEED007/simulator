@@ -77,19 +77,12 @@ public sealed class SimulationConfiguration
             throw new ArgumentException("TimeUnitLabel must be non-empty.", nameof(TimeUnitLabel));
         }
 
-        if (Discipline == SchedulingDiscipline.PreemptivePriority && ServerCount != 1)
-        {
-            throw new ArgumentException("Preemptive-resume priority scheduling requires exactly one server.", nameof(ServerCount));
-        }
-        if (Discipline == SchedulingDiscipline.PreemptivePriority && ManualCustomers is null && ModelType != QueueingModelType.MM1)
-        {
-            throw new ArgumentException("Stochastic preemptive-resume priority runs are supported for the M/M/1 model.", nameof(ModelType));
-        }
-
-        if (PriorityProbabilities is null || PriorityProbabilities.Count == 0 ||
-            PriorityProbabilities.Any(pair => !double.IsFinite(pair.Value) || pair.Value < 0) ||
-            !PriorityProbabilities.Values.Any(value => value > 0) ||
-            Math.Abs(PriorityProbabilities.Values.Sum() - 1.0) > 1e-12)
+        bool stochasticPriorityAssignment = ManualCustomers is null && Discipline != SchedulingDiscipline.FirstComeFirstServed;
+        if (stochasticPriorityAssignment &&
+            (PriorityProbabilities is null || PriorityProbabilities.Count == 0 ||
+             PriorityProbabilities.Any(pair => !double.IsFinite(pair.Value) || pair.Value < 0) ||
+             !PriorityProbabilities.Values.Any(value => value > 0) ||
+             Math.Abs(PriorityProbabilities.Values.Sum() - 1.0) > 1e-12))
         {
             throw new ArgumentException("PriorityProbabilities must contain non-negative finite probabilities, at least one positive value, and a total of 1.", nameof(PriorityProbabilities));
         }
@@ -115,16 +108,23 @@ public sealed class SimulationConfiguration
             throw new ArgumentException("At least one termination criterion (MaxSimulationTime or MaxCustomers) must be specified.");
         }
 
-        ArgumentNullException.ThrowIfNull(ArrivalDistribution);
-        ArgumentNullException.ThrowIfNull(ServiceDistribution);
-
-        ArrivalDistribution.Validate(nameof(ArrivalDistribution));
-        ServiceDistribution.Validate(nameof(ServiceDistribution));
-
         ManualCustomers?.Validate();
-        if (ManualCustomers is null)
+
+        // A finite manual run consumes only its supplied rows. It has no stochastic
+        // steady-state theory, so neither execution nor analysis consumes these inputs.
+        bool validateDistributionInputs = ManualCustomers is null;
+        if (validateDistributionInputs)
         {
-            ValidateModelDistributionCompatibility();
+            ArgumentNullException.ThrowIfNull(ArrivalDistribution);
+            ArgumentNullException.ThrowIfNull(ServiceDistribution);
+
+            ArrivalDistribution.Validate(nameof(ArrivalDistribution));
+            ServiceDistribution.Validate(nameof(ServiceDistribution));
+
+            if (ManualCustomers is null)
+            {
+                ValidateModelDistributionCompatibility();
+            }
         }
     }
 
