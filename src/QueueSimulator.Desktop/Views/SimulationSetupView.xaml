@@ -1,0 +1,120 @@
+<UserControl x:Class="QueueSimulator.Desktop.Views.SimulationSetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:QueueSimulator.Desktop.Views"
+             Padding="24">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1120" HorizontalAlignment="Stretch">
+            <TextBlock Text="Simulation setup" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Choose a queueing model, configure the samplers and termination rules, then validate before initialization."
+                       Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,16" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Model and run settings" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel>
+                        <StackPanel Width="250" Margin="0,0,18,8">
+                            <TextBlock Text="Queueing model" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding AvailableModels}" DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="ModelType" SelectedValue="{Binding SelectedModelType, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="210" Margin="0,0,18,8">
+                            <TextBlock Text="Scheduling discipline" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding AvailableDisciplines}" SelectedItem="{Binding SelectedDiscipline}" />
+                        </StackPanel>
+                        <StackPanel Width="110" Margin="0,0,18,8">
+                            <TextBlock Text="Servers (C)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding ServerCount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="150" Margin="0,0,18,8">
+                            <TextBlock Text="Random seed" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding RandomSeed, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="145" Margin="0,0,0,8">
+                            <TextBlock Text="Time unit" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding TimeUnits}" SelectedItem="{Binding SelectedTimeUnit}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ModelInstruction}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <views:DistributionEditorView Grid.Column="0" DataContext="{Binding ArrivalDistributionEditor}" />
+                <views:DistributionEditorView Grid.Column="1" DataContext="{Binding ServiceDistributionEditor}" />
+            </Grid>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Termination and arrival convention" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel>
+                        <CheckBox Content="Limit by simulation horizon" IsChecked="{Binding UseTimeHorizon}" Margin="0,0,16,8" />
+                        <TextBox Width="110" Text="{Binding MaxSimulationTime, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,20,8" />
+                        <CheckBox Content="Limit generated customers" IsChecked="{Binding UseMaxCustomers}" Margin="0,0,16,8" />
+                        <TextBox Width="110" Text="{Binding MaxCustomers, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,20,8" />
+                        <CheckBox Content="First stochastic arrival at time zero" IsChecked="{Binding FirstArrivalAtTimeZero}" Margin="0,0,0,8" />
+                    </WrapPanel>
+                    <TextBlock Text="Horizon and distribution durations use the selected unit. Rates are expressed per selected unit. Changing units converts inputs to preserve physical time."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding ShowPriorityInputs, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Stochastic priority assignment" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Lower numeric value is higher priority. Probabilities must be non-negative and sum to 1."
+                               Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <TextBlock Text="P1" VerticalAlignment="Center" Margin="0,0,5,0"/><TextBox Width="85" Text="{Binding Priority1Probability, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,14,0"/>
+                        <TextBlock Text="P2" VerticalAlignment="Center" Margin="0,0,5,0"/><TextBox Width="85" Text="{Binding Priority2Probability, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,14,0"/>
+                        <TextBlock Text="P3" VerticalAlignment="Center" Margin="0,0,5,0"/><TextBox Width="85" Text="{Binding Priority3Probability, UpdateSourceTrigger=PropertyChanged}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Manual customer dataset" Style="{StaticResource SectionTitle}" />
+                    <CheckBox Content="Use these rows as the complete manual arrival dataset" IsChecked="{Binding UseManualDataset}" Margin="0,0,0,10" />
+                    <WrapPanel>
+                        <ComboBox Width="270" ItemsSource="{Binding ManualExamples}" DisplayMemberPath="Name"
+                                  SelectedItem="{Binding SelectedExample}" Margin="0,0,8,8" />
+                        <Button Content="Load selected example" Command="{Binding LoadExampleCommand}" Margin="0,0,8,8" />
+                        <Button Content="Add row" Command="{Binding AddManualCustomerCommand}" Margin="0,0,8,8" />
+                        <Button Content="Remove selected" Command="{Binding RemoveManualCustomerCommand}" Margin="0,0,8,8" />
+                        <Button Content="Import CSV" Command="{Binding ImportManualCsvCommand}" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <DataGrid ItemsSource="{Binding ManualCustomers}" SelectedItem="{Binding SelectedManualCustomer}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="150" MaxHeight="300"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Customer ID" Binding="{Binding Id, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                            <DataGridTextColumn Header="Arrival time" Binding="{Binding ArrivalTime, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                            <DataGridTextColumn Header="Service duration" Binding="{Binding ServiceDuration, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                            <DataGridTextColumn Header="Priority (priority mode only)" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="Manual rows are passed in displayed order. No random arrivals are generated in manual mode."
+                               Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Pre-run analysis" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding TrafficIntensityText}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding StabilityText}" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <Button Content="Validate configuration" Command="{Binding ValidateConfigurationCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                <Button Content="Initialize simulation" Command="{Binding InitializeSimulationCommand}" Style="{StaticResource PrimaryButton}" />
+            </StackPanel>
+            <TextBlock Text="{Binding ValidationMessage}" Foreground="{StaticResource StatusTextBrush}" TextWrapping="Wrap" Margin="0,0,0,24" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

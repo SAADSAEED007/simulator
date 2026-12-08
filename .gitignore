@@ -1,0 +1,46 @@
+# .NET build outputs
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio and IDE state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test and coverage outputs
+TestResults/
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+
+# Temporary and local logs
+*.tmp
+*.temp
+*.log
+*.cache
+*.bak
+*.swp
+*.swo
+
+# Local environment/config secrets
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.*.local.json
+*.pfx
+*.p12
+*.key
+*.pem
+credentials.json
+credentials.*.json
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store

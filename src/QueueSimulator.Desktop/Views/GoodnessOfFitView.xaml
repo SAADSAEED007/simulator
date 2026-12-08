@@ -1,0 +1,162 @@
+<UserControl x:Class="QueueSimulator.Desktop.Views.GoodnessOfFitView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             Padding="24">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1180">
+            <TextBlock Text="{Binding SelectedTestMode.Name}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Run Pearson chi-square testing for grouped frequencies or the continuous one-sample Kolmogorov–Smirnov test for raw observations. A non-significant result does not prove that the distribution is correct."
+                       Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,14" TextWrapping="Wrap" />
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Distribution and inference" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel>
+                        <StackPanel Width="300" Margin="0,0,12,8"><TextBlock Text="Test" Style="{StaticResource FieldLabel}"/><ComboBox ItemsSource="{Binding TestModes}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedTestMode}"/></StackPanel>
+                        <StackPanel Width="300" Margin="0,0,12,8"><TextBlock Text="Reference distribution" Style="{StaticResource FieldLabel}"/><ComboBox ItemsSource="{Binding Distributions}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedDistribution}"/></StackPanel>
+                        <StackPanel Width="235" Margin="0,0,12,8"><TextBlock Text="Parameter mode" Style="{StaticResource FieldLabel}"/><ComboBox ItemsSource="{Binding ParameterModes}" SelectedItem="{Binding ParameterMode}"/></StackPanel>
+                        <StackPanel Width="280" Margin="0,0,12,8"><TextBlock Text="Observation source" Style="{StaticResource FieldLabel}"/><ComboBox ItemsSource="{Binding InputModes}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedInputMode}"/></StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="Parameters (fixed values are treated as externally specified; estimated parameters make calibrated inference unavailable without bootstrap)."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <WrapPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Rate" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding RateText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Mean" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding MeanText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="145" Margin="0,0,8,8"><TextBlock Text="Std deviation" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding StandardDeviationText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Uniform minimum" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding MinimumText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Uniform maximum" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding MaximumText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Gamma shape" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding ShapeText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Gamma scale" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding ScaleText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="115" Margin="0,0,8,8"><TextBlock Text="Erlang shape" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding ErlangShapeText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Poisson mean" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding PoissonMeanText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="260" Margin="0,0,8,8"><TextBlock Text="Category probabilities" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding CategoryProbabilitiesText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Comma-separated category probabilities that sum to one"/></StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Width="110" Margin="0,0,8,8"><TextBlock Text="Alpha" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding AlphaText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="155" Margin="0,0,8,8"><TextBlock Text="Minimum expected" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding MinimumExpectedText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="125" Margin="0,0,8,8"><TextBlock Text="Generated N" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding SampleSizeText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="125" Margin="0,0,8,8"><TextBlock Text="Separate seed" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding SeedText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="145" Margin="0,0,8,8"><TextBlock Text="KS bootstrap reps" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding BootstrapReplicationsText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Width="125" Margin="0,0,8,8"><TextBlock Text="KS bootstrap seed" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding BootstrapSeedText, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Observation data and bins" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Raw observations: enter numeric values separated by commas, spaces, or lines. For continuous distributions, automatic bins use null-model quantiles and include both tails. Custom intervals use [lower, upper), including the final upper tail."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBox Text="{Binding ObservationsText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="90" MaxHeight="180" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" />
+                    <TextBlock Text="Frequency table: provide one count per category. For Poisson, categories are 0, 1, ... and the final count represents all remaining values. For continuous models, set manual boundaries; counts cover lower tail, intervals, and upper tail."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,12,0,8" />
+                    <TextBox Text="{Binding FrequenciesText, UpdateSourceTrigger=PropertyChanged}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <CheckBox Content="Automatic bins" IsChecked="{Binding AutomaticBins}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBox Width="460" Text="{Binding BoundariesText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Comma separated internal cut points for custom bins" />
+                    </WrapPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Import raw CSV" Command="{Binding ImportCsvCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
+                        <Button Content="Calculate test" Command="{Binding CalculateCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+                        <Button Content="Export CSV" Command="{Binding ExportCsvCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
+                        <Button Content="Clear" Command="{Binding ClearCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <TextBlock Text="Poisson models discrete counts, not interarrival durations. Service samples use required service times; interarrival mode uses observed intervals only. Cumulative arrival times, waiting times, and queue lengths are never substituted."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource StatusTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasChiSquareResult, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Test result" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding Result.Decision}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,8,0,4">
+                        <TextBlock Text="N: " FontWeight="SemiBold"/><TextBlock Text="{Binding Result.SampleSize}" Margin="0,0,20,0"/>
+                        <TextBlock Text="Chi-square: " FontWeight="SemiBold"/><TextBlock Text="{Binding Result.ChiSquareStatistic, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="df: " FontWeight="SemiBold"/><TextBlock Text="{Binding Result.DegreesOfFreedom}" Margin="0,0,20,0"/>
+                        <TextBlock Text="Critical: " FontWeight="SemiBold"/><TextBlock Text="{Binding Result.CriticalValue, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="p-value: " FontWeight="SemiBold"/><TextBlock Text="{Binding Result.PValue, StringFormat=F8}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Result.Validity}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBlock Text="{Binding Result.Method}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Result.AssumptionsAndWarnings}" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasKsResult, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Kolmogorov–Smirnov result" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding KsResult.Decision}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,8,0,4">
+                        <TextBlock Text="N: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.SampleSize}" Margin="0,0,20,0"/>
+                        <TextBlock Text="D+: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.DPlus, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="D−: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.DMinus, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="D: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.Statistic, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="Critical: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.CriticalValue, StringFormat=F8}" Margin="0,0,20,0"/>
+                        <TextBlock Text="p-value: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.PValue, StringFormat=F8}" />
+                    </WrapPanel>
+                    <WrapPanel Visibility="{Binding HasBootstrapCalibration, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,4">
+                        <TextBlock Text="Bootstrap replicates: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.BootstrapReplications}" Margin="0,0,20,0"/>
+                        <TextBlock Text="Monte Carlo SE: " FontWeight="SemiBold"/><TextBlock Text="{Binding KsResult.MonteCarloStandardError, StringFormat=F8}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding KsResult.Validity}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBlock Text="{Binding KsResult.Method}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding KsResult.AssumptionsAndWarnings}" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasKsPoints, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Empirical and theoretical cumulative distributions" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="The vertical markers show the maximum positive and negative discrepancies; the table lists both contributions for every sorted observation."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <lvc:CartesianChart Height="300" MinHeight="240" LegendPosition="Bottom" Series="{Binding KsSeries}" XAxes="{Binding KsXAxes}" YAxes="{Binding KsYAxes}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasKsPoints, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="KS calculation by sorted observation" Style="{StaticResource SectionTitle}" />
+                    <DataGrid ItemsSource="{Binding KsCalculationRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                              MinHeight="180" MaxHeight="400" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="i" Binding="{Binding Point.ObservationIndex}" Width="55" />
+                            <DataGridTextColumn Header="x(i)" Binding="{Binding Point.SortedObservation, StringFormat=G10}" Width="110" />
+                            <DataGridTextColumn Header="F(x(i))" Binding="{Binding Point.TheoreticalCdf, StringFormat=F8}" Width="110" />
+                            <DataGridTextColumn Header="Fn below" Binding="{Binding Point.LowerEmpiricalCdf, StringFormat=F8}" Width="110" />
+                            <DataGridTextColumn Header="Fn at x" Binding="{Binding Point.UpperEmpiricalCdf, StringFormat=F8}" Width="110" />
+                            <DataGridTextColumn Header="D+ contribution" Binding="{Binding Point.DPlusContribution, StringFormat=F8}" Width="130" />
+                            <DataGridTextColumn Header="D- contribution" Binding="{Binding Point.DMinusContribution, StringFormat=F8}" Width="130" />
+                            <DataGridCheckBoxColumn Header="D+ maximum" Binding="{Binding IsDPlusMaximum}" Width="105" />
+                            <DataGridCheckBoxColumn Header="D- maximum" Binding="{Binding IsDMinusMaximum}" Width="105" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasChiSquareResult, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Observed and expected frequencies" Style="{StaticResource SectionTitle}" />
+                    <lvc:CartesianChart Height="280" MinHeight="220" LegendPosition="Bottom" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyXAxes}" YAxes="{Binding FrequencyYAxes}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasChiSquareResult, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Detailed Pearson calculation" Style="{StaticResource SectionTitle}" />
+                    <DataGrid ItemsSource="{Binding Result.Bins}" AutoGenerateColumns="False" IsReadOnly="True" MinHeight="180" MaxHeight="400">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Category / interval" Binding="{Binding Category}" Width="*" />
+                            <DataGridTextColumn Header="Observed" Binding="{Binding ObservedFrequency}" Width="85" />
+                            <DataGridTextColumn Header="Probability" Binding="{Binding TheoreticalProbability, StringFormat=F8}" Width="110" />
+                            <DataGridTextColumn Header="Expected" Binding="{Binding ExpectedFrequency, StringFormat=F6}" Width="100" />
+                            <DataGridTextColumn Header="Difference" Binding="{Binding Difference, StringFormat=F6}" Width="100" />
+                            <DataGridTextColumn Header="Squared difference" Binding="{Binding SquaredDifference, StringFormat=F6}" Width="130" />
+                            <DataGridTextColumn Header="Chi-square contribution" Binding="{Binding ChiSquareContribution, StringFormat=F8}" Width="150" />
+                            <DataGridTextColumn Header="Original categories (including pooled bins)" Binding="{Binding OriginalCategorySummary}" Width="240" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

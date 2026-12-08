@@ -1,0 +1,214 @@
+using QueueSimulator.Core.Abstractions;
+using QueueSimulator.Core.Enums;
+using QueueSimulator.Core.Models;
+using QueueSimulator.Engine.Random;
+
+namespace QueueSimulator.Tests;
+
+public sealed class DistributionSamplingTests
+{
+    [Fact]
+    public void ExponentialMomentsMatchRateParameterization()
+    {
+        var sampler = new ExponentialSampler(0.1);
+
+        Assert.Equal(10, sampler.Moments.Mean, 10);
+        Assert.Equal(100, sampler.Moments.Variance, 10);
+        Assert.Equal(1, sampler.Moments.SquaredCoefficientOfVariation, 10);
+    }
+
+    [Theory]
+    [InlineData(7, 9, 8, 1.0 / 3.0)]
+    [InlineData(10, 20, 15, 100.0 / 12.0)]
+    public void UniformMomentsMatchReferenceValues(double minimum, double maximum, double mean, double variance)
+    {
+        var sampler = new UniformSampler(minimum, maximum);
+
+        Assert.Equal(mean, sampler.Moments.Mean, 10);
+        Assert.Equal(variance, sampler.Moments.Variance, 10);
+    }
+
+    [Fact]
+    public void GammaMeanVarianceConversionPreservesNonIntegerShape()
+    {
+        IDistributionSampler sampler = DistributionSamplerFactory.Create(new DistributionConfiguration
+        {
+            DistributionType = DistributionType.Gamma,
+            Mean = 7.5,
+            Variance = 40
+        });
+
+        Assert.Equal(7.5, sampler.Moments.Mean, 10);
+        Assert.Equal(40, sampler.Moments.Variance, 10);
+        Assert.Equal(1.40625, sampler.Moments.Mean * sampler.Moments.Mean / sampler.Moments.Variance, 10);
+    }
+
+    [Theory]
+    [InlineData(1, 2, 0.5, 0.25)]
+    [InlineData(5, 2, 2.5, 1.25)]
+    public void ErlangMomentsMatchShapeAndRate(int shape, double rate, double mean, double variance)
+    {
+        var sampler = new ErlangSampler(shape, rate);
+
+        Assert.Equal(mean, sampler.Moments.Mean, 10);
+        Assert.Equal(variance, sampler.Moments.Variance, 10);
+    }
+
+    [Fact]
+    public void DeterministicAndEmpiricalSamplersExposeCorrectMoments()
+    {
+        var deterministic = new DeterministicSampler(4);
+        var empirical = new EmpiricalSampler([2, 4, 6]);
+
+        Assert.Equal(4, deterministic.Sample(new SeededRandomSource(1)), 10);
+        Assert.Equal(4, deterministic.Moments.Mean, 10);
+        Assert.Equal(0, deterministic.Moments.Variance, 10);
+        Assert.Equal(4, empirical.Moments.Mean, 10);
+        Assert.Equal(8.0 / 3.0, empirical.Moments.Variance, 10);
+    }
+
+    [Fact]
+    public void SupportedSamplersProducePositiveFiniteValuesAndAreReproducible()
+    {
+        IDistributionSampler[] first =
+        [
+            new UniformSampler(1, 2),
+            new NormalSampler(4, 1.5),
+            new GammaSampler(0.5, 2),
+            new GammaSampler(2.5, 1),
+            new ErlangSampler(3, 2),
+            new EmpiricalSampler([1, 2, 3])
+        ];
+        IDistributionSampler[] second =
+        [
+            new UniformSampler(1, 2),
+            new NormalSampler(4, 1.5),
+            new GammaSampler(0.5, 2),
+            new GammaSampler(2.5, 1),
+            new ErlangSampler(3, 2),
+            new EmpiricalSampler([1, 2, 3])
+        ];
+        var random1 = new SeededRandomSource(123);
+        var random2 = new SeededRandomSource(123);
+
+        for (int i = 0; i < first.Length; i++)
+        {
+            double value1 = first[i].Sample(random1);
+            double value2 = second[i].Sample(random2);
+            Assert.True(double.IsFinite(value1) && value1 > 0);
+            Assert.Equal(value1, value2, 12);
+        }
+    }
+
+    [Fact]
+    public void InvalidRandomBoundaryIsRejected()
+    {
+        var sampler = new ExponentialSampler(1);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => sampler.Sample(new FixedRandom(double.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sampler.Sample(new FixedRandom(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sampler.Sample(new FixedRandom(-1)));
+    }
+
+    [Fact]
+    public void FactoryConstructsEveryConcreteDistributionAndRejectsGeneralCategory()
+    {
+        DistributionConfiguration[] configurations =
+        [
+            new() { DistributionType = DistributionType.Exponential, Rate = 1 },
+            new() { DistributionType = DistributionType.Deterministic, Mean = 2 },
+            new() { DistributionType = DistributionType.Uniform, Minimum = 1, Maximum = 2 },
+            new() { DistributionType = DistributionType.Normal, Mean = 4, StandardDeviation = 1 },
+            new() { DistributionType = DistributionType.Gamma, Mean = 5, Variance = 20 },
+            new() { DistributionType = DistributionType.Erlang, Shape = 2, Rate = 1 },
+            new() { DistributionType = DistributionType.Empirical, Observations = [1, 2, 3] }
+        ];
+
+        foreach (DistributionConfiguration configuration in configurations)
+        {
+            Assert.Equal(configuration.DistributionType,
+                DistributionSamplerFactory.Create(configuration).DistributionType);
+        }
+
+        Assert.Throws<NotSupportedException>(() => DistributionSamplerFactory.Create(
+            new DistributionConfiguration { DistributionType = DistributionType.General }));
+    }
+
+    [Fact]
+    public void ManualDatasetValidatesOrderIdsAndPositiveService()
+    {
+        var dataset = new ManualCustomerDataset(
+        [
+            new ManualCustomerRecord(1, 0, 2),
+            new ManualCustomerRecord(2, 0, 1),
+            new ManualCustomerRecord(3, 2, 3)
+        ]);
+
+        Assert.Equal(3, dataset.Customers.Count);
+        Assert.Throws<ArgumentException>(() => new ManualCustomerDataset(
+            [new ManualCustomerRecord(1, 2, 1), new ManualCustomerRecord(2, 1, 1)]));
+        Assert.Throws<ArgumentException>(() => new ManualCustomerDataset(
+            [new ManualCustomerRecord(1, 0, 0)]));
+    }
+
+    [Fact]
+    public void AllSixQueueingModelsValidateTheirDistributionMatrix()
+    {
+        var exponential = new DistributionConfiguration { DistributionType = DistributionType.Exponential, Rate = 1 };
+        var uniform = new DistributionConfiguration { DistributionType = DistributionType.Uniform, Minimum = 1, Maximum = 2 };
+
+        foreach (QueueingModelType model in Enum.GetValues<QueueingModelType>())
+        {
+            var config = new SimulationConfiguration
+            {
+                ModelType = model,
+                ServerCount = model is QueueingModelType.MM1 or QueueingModelType.MG1 or QueueingModelType.GG1 ? 1 : 3,
+                ArrivalDistribution = model is QueueingModelType.MM1 or QueueingModelType.MMC or QueueingModelType.MG1 or QueueingModelType.MGC ? exponential : uniform,
+                ServiceDistribution = model is QueueingModelType.MM1 or QueueingModelType.MMC ? exponential : uniform,
+                MaxCustomers = 1,
+                MaxSimulationTime = null
+            };
+
+            config.Validate();
+        }
+
+        var invalid = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MM1,
+            ServerCount = 1,
+            ArrivalDistribution = uniform,
+            ServiceDistribution = exponential,
+            MaxCustomers = 1,
+            MaxSimulationTime = null
+        };
+        Assert.Throws<ArgumentException>(() => invalid.Validate());
+    }
+
+    [Fact]
+    public void CourseConfigurationsExposeExpectedStabilityInformation()
+    {
+        var config = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.MMC,
+            ServerCount = 3,
+            ArrivalDistribution = new DistributionConfiguration { DistributionType = DistributionType.Exponential, Rate = 12 },
+            ServiceDistribution = new DistributionConfiguration { DistributionType = DistributionType.Exponential, Rate = 6 },
+            MaxCustomers = 1,
+            MaxSimulationTime = null
+        };
+
+        QueueingStabilityInfo stability = config.GetStabilityInfo();
+
+        Assert.Equal(1.0 / 12, stability.MeanInterarrivalTime, 10);
+        Assert.Equal(1.0 / 6, stability.MeanServiceTime, 10);
+        Assert.Equal(2.0 / 3.0, stability.TrafficIntensity, 10);
+        Assert.False(stability.IsOverloaded);
+    }
+
+    private sealed class FixedRandom(double value) : IRandomSource
+    {
+        public double NextDouble() => value;
+
+        public int NextInt(int minValue, int maxValue) => minValue;
+    }
+}

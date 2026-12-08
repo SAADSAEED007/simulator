@@ -1,0 +1,51 @@
+<UserControl x:Class="QueueSimulator.Desktop.Views.DistributionEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVisibility" />
+    </UserControl.Resources>
+    <GroupBox Header="{Binding EditorTitle}" Padding="10" Margin="0,0,10,10">
+        <StackPanel>
+            <ComboBox ItemsSource="{Binding AvailableDistributions}"
+                      SelectedItem="{Binding DistributionType, UpdateSourceTrigger=PropertyChanged}"
+                      Margin="0,0,0,8" />
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsExponential, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Rate (per selected time unit)" Width="205" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Rate, UpdateSourceTrigger=PropertyChanged}" Width="105" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsDeterministic, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Duration mean" Width="205" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="105" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsUniform, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Minimum" Width="90" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
+                <TextBlock Text="Maximum" Width="75" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Maximum, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsNormal, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Mean" Width="90" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
+                <TextBlock Text="Std. deviation" Width="95" VerticalAlignment="Center" />
+                <TextBox Text="{Binding StandardDeviation, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsGamma, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Mean" Width="90" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
+                <TextBlock Text="Variance" Width="75" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Variance, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsErlang, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Shape (k)" Width="90" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Shape, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
+                <TextBlock Text="Rate" Width="75" VerticalAlignment="Center" />
+                <TextBox Text="{Binding Rate, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsEmpirical, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="Observations (comma separated)" Margin="0,4,0,3" />
+                <TextBox Text="{Binding ObservationsText, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+            <TextBlock Text="Enter finite positive values. Uniform lower bound may be zero." FontSize="11" Foreground="#586174" Margin="0,8,0,0" />
+        </StackPanel>
+    </GroupBox>
+</UserControl>

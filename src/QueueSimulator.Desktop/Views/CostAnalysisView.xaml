@@ -1,0 +1,180 @@
+<UserControl x:Class="QueueSimulator.Desktop.Views.CostAnalysisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:QueueSimulator.Desktop.Views"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             Padding="24">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1180" HorizontalAlignment="Stretch">
+            <TextBlock Text="Queue cost analysis" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Compare operating and customer-delay costs using the existing queueing theory results. The optimizer searches only the candidate counts you specify."
+                       Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,16" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Queue and time configuration" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel>
+                        <StackPanel Width="210" Margin="0,0,16,8">
+                            <TextBlock Text="Queueing model" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Setup.AvailableModels}" DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="ModelType" SelectedValue="{Binding Setup.SelectedModelType, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="145" Margin="0,0,16,8">
+                            <TextBlock Text="Time unit" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Setup.TimeUnits}" SelectedItem="{Binding Setup.SelectedTimeUnit}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="Arrival and service distributions for the base queue" FontWeight="SemiBold" Margin="0,4,0,2" />
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <views:DistributionEditorView Grid.Column="0" DataContext="{Binding Setup.ArrivalDistributionEditor}" />
+                        <views:DistributionEditorView Grid.Column="1" DataContext="{Binding Setup.ServiceDistributionEditor}" />
+                    </Grid>
+                    <TextBlock Text="The service system configuration remains fixed while candidate server counts vary. Exponential rates are per selected time unit; duration distributions retain their configured units."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Cost assumptions and candidate range" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel>
+                        <StackPanel Width="260" Margin="0,0,16,8">
+                            <TextBlock Text="Customer cost basis" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding CostModes}" DisplayMemberPath="DisplayName" SelectedItem="{Binding SelectedCostMode}" />
+                        </StackPanel>
+                        <StackPanel Width="120" Margin="0,0,14,8">
+                            <TextBlock Text="Currency label" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding CurrencyLabel, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="170" Margin="0,0,14,8">
+                            <TextBlock Text="Operating cost / server / unit" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding ServerOperatingCost, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="180" Margin="0,0,14,8">
+                            <TextBlock Text="Queue waiting cost / customer / unit" Style="{StaticResource FieldLabel}" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding QueueWaitingCost, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="180" Margin="0,0,14,8">
+                            <TextBlock Text="System-time cost / customer / unit" Style="{StaticResource FieldLabel}" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding TimeInSystemCost, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="100" Margin="0,0,10,8">
+                            <TextBlock Text="First C" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding MinimumServerCount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Width="100" Margin="0,0,10,8">
+                            <TextBlock Text="Last C" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding MaximumServerCount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="Only the selected customer-cost basis is included in total cost. Currency labels are not converted. Units must match the queue configuration."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button Content="Add equipment alternative" Command="{Binding AddAlternativeCommand}"
+                                Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Alternative service systems" Style="{StaticResource SectionTitle}" Margin="0,0,12,0" />
+                    </DockPanel>
+                    <TextBlock Text="Each alternative may use a different Kendall model, server count, service distribution, and direct total operating cost per time unit. Arrivals use the base configuration."
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <ItemsControl ItemsSource="{Binding Alternatives}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10" Background="#FAFBFD">
+                                    <StackPanel>
+                                        <WrapPanel>
+                                            <StackPanel Width="220" Margin="0,0,12,8"><TextBlock Text="Alternative name" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                            <StackPanel Width="190" Margin="0,0,12,8"><TextBlock Text="Model" Style="{StaticResource FieldLabel}"/><ComboBox ItemsSource="{Binding AvailableModels}" DisplayMemberPath="DisplayName" SelectedValuePath="ModelType" SelectedValue="{Binding ModelType, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                            <StackPanel Width="95" Margin="0,0,12,8"><TextBlock Text="Servers" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding ServerCount, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                            <StackPanel Width="180" Margin="0,0,12,8"><TextBlock Text="Total operating cost / unit" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding TotalOperatingCostPerTimeUnit, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                            <Button Content="Remove" Command="{Binding DataContext.RemoveAlternativeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SecondaryButton}" Margin="0,20,0,8" />
+                                        </WrapPanel>
+                                        <views:DistributionEditorView DataContext="{Binding ServiceDistribution}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Equipment alternatives are optional; add one or more to compare different service systems." Foreground="{StaticResource MutedTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <WrapPanel Margin="0,0,0,14">
+                <Button Content="Calculate and compare" Command="{Binding CalculateCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+                <Button Content="Calculate observed cost from current run" Command="{Binding CalculateObservedCostCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
+                <Button Content="Export cost CSV" Command="{Binding ExportCsvCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
+            </WrapPanel>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource StatusTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Cost recommendation" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding Recommendation}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ScopeDescription}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    <TextBlock Text="Observed finite-run total (currency units):" Foreground="{StaticResource MutedTextBrush}" Margin="0,5,0,0" />
+                    <TextBlock Text="{Binding ObservedCost.TotalAccumulatedCost, StringFormat=F4}" Foreground="{StaticResource MutedTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Cost rate by server count" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Unavailable unstable-candidate delay costs are left blank in the chart; the operating-cost series remains visible." Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                    <lvc:CartesianChart Series="{Binding CostSeries}" XAxes="{Binding CostXAxes}" YAxes="{Binding CostYAxes}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Candidate server-count results" Style="{StaticResource SectionTitle}" />
+                    <DataGrid ItemsSource="{Binding CandidateResults}" AutoGenerateColumns="False" IsReadOnly="True"
+                              MinHeight="180" MaxHeight="380" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="C" Binding="{Binding ServerCount}" Width="45" />
+                            <DataGridTextColumn Header="Offered ρ" Binding="{Binding OfferedTrafficIntensity, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="Stability" Binding="{Binding Stability}" Width="95" />
+                            <DataGridTextColumn Header="Wq" Binding="{Binding MeanWaitingTime, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="W" Binding="{Binding MeanTimeInSystem, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="Lq" Binding="{Binding MeanQueueLength, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="L" Binding="{Binding MeanNumberInSystem, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="Operating rate" Binding="{Binding OperatingCostRate, StringFormat=F2}" Width="115" />
+                            <DataGridTextColumn Header="Customer delay rate" Binding="{Binding CustomerDelayCostRate, StringFormat=F2}" Width="135" />
+                            <DataGridTextColumn Header="Total rate" Binding="{Binding TotalCostRate, StringFormat=F2}" Width="105" />
+                            <DataGridTextColumn Header="Class" Binding="{Binding Classification}" Width="95" />
+                            <DataGridTextColumn Header="Method" Binding="{Binding MethodName}" Width="230" />
+                            <DataGridTextColumn Header="Warnings" Binding="{Binding Warnings}" Width="260" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Equipment alternative results" Style="{StaticResource SectionTitle}" />
+                    <DataGrid ItemsSource="{Binding AlternativeResults}" AutoGenerateColumns="False" IsReadOnly="True"
+                              MinHeight="100" MaxHeight="280" EnableRowVirtualization="True" EnableColumnVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Alternative" Binding="{Binding Name}" Width="190" />
+                            <DataGridTextColumn Header="Servers" Binding="{Binding ServerCount}" Width="70" />
+                            <DataGridTextColumn Header="Stability" Binding="{Binding Stability}" Width="100" />
+                            <DataGridTextColumn Header="Wq" Binding="{Binding MeanWaitingTime, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="W" Binding="{Binding MeanTimeInSystem, StringFormat=F4}" Width="85" />
+                            <DataGridTextColumn Header="Operating rate" Binding="{Binding OperatingCostRate, StringFormat=F2}" Width="115" />
+                            <DataGridTextColumn Header="Customer delay rate" Binding="{Binding CustomerDelayCostRate, StringFormat=F2}" Width="135" />
+                            <DataGridTextColumn Header="Total rate" Binding="{Binding TotalCostRate, StringFormat=F2}" Width="105" />
+                            <DataGridTextColumn Header="Class" Binding="{Binding Classification}" Width="95" />
+                            <DataGridTextColumn Header="Method / warning" Binding="{Binding MethodName}" Width="240" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

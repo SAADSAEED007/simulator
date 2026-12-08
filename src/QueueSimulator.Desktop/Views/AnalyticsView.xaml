@@ -1,0 +1,138 @@
+<UserControl x:Class="QueueSimulator.Desktop.Views.AnalyticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:controls="clr-namespace:QueueSimulator.Desktop.Controls"
+             Padding="20">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,16">
+            <TextBlock Text="Simulation Analytics" FontSize="22" FontWeight="SemiBold" DockPanel.Dock="Left" />
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" Padding="12,6" HorizontalAlignment="Right" />
+        </DockPanel>
+
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
+            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+                <StackPanel>
+                    <TextBlock Text="Avg Waiting Time" Foreground="#57606A" FontSize="12" />
+                    <TextBlock Text="{Binding AverageWaitingTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+                <StackPanel>
+                    <TextBlock Text="Avg Turnaround Time" Foreground="#57606A" FontSize="12" />
+                    <TextBlock Text="{Binding AverageTurnaroundTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+                <StackPanel>
+                    <TextBlock Text="Avg Interarrival Time" Foreground="#57606A" FontSize="12" />
+                    <TextBlock Text="{Binding AverageInterarrivalTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+                <StackPanel>
+                    <TextBlock Text="Time-Weighted Avg Queue" Foreground="#57606A" FontSize="12" />
+                    <TextBlock Text="{Binding TimeWeightedAverageQueueLength, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <TabControl Grid.Row="2">
+            <TabItem Header="Utilization">
+                <lvc:CartesianChart Series="{Binding UtilizationSeries}"
+                                    XAxes="{Binding XAxes}"
+                                    YAxes="{Binding YAxes}"
+                                    ZoomMode="X" />
+            </TabItem>
+            <TabItem Header="Gantt timeline">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Foreground="#57606A"
+                               Text="Service blocks use proportional simulation time. Interrupted, resumed, idle, and horizon-truncated intervals remain separate. Scroll horizontally to inspect long runs." />
+                    <controls:GanttChartControl Lanes="{Binding GanttLanes}"
+                                                Horizon="{Binding ObservationHorizon}"
+                                                TimeUnit="{Binding TimeUnitLabel}" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Waiting time">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Foreground="#57606A" />
+                    <lvc:CartesianChart Series="{Binding WaitingSeries}"
+                                        XAxes="{Binding WaitingXAxes}" YAxes="{Binding WaitingYAxes}"
+                                        ZoomMode="X" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Arrival gaps">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding ArrivalDescription}" Foreground="#57606A" />
+                    <lvc:CartesianChart Series="{Binding ArrivalSeries}"
+                                        XAxes="{Binding ArrivalXAxes}" YAxes="{Binding ArrivalYAxes}"
+                                        ZoomMode="X" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Turnaround">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Foreground="#57606A" />
+                    <lvc:CartesianChart Series="{Binding TurnaroundSeries}"
+                                        XAxes="{Binding TurnaroundXAxes}" YAxes="{Binding TurnaroundYAxes}"
+                                        ZoomMode="X" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Queue length">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding QueueAreaDescription}" Foreground="#57606A" />
+                    <lvc:CartesianChart Series="{Binding QueueSeries}"
+                                        XAxes="{Binding QueueXAxes}" YAxes="{Binding QueueYAxes}"
+                                        ZoomMode="X" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Priority metrics" IsEnabled="{Binding PriorityGraphsApplicable}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding PriorityDescription}" Foreground="#57606A" />
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <lvc:CartesianChart Grid.Row="0" Series="{Binding PriorityWaitingSeries}"
+                                            XAxes="{Binding PriorityWaitingXAxes}"
+                                            YAxes="{Binding PriorityWaitingYAxes}" />
+                        <lvc:CartesianChart Grid.Row="1" Series="{Binding PriorityTurnaroundSeries}"
+                                            XAxes="{Binding PriorityTurnaroundXAxes}"
+                                            YAxes="{Binding PriorityTurnaroundYAxes}" />
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Theory comparison">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Text="{Binding AnalysisSummary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <Expander Grid.Row="1" Header="Assumptions and limitations" IsExpanded="False" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding AnalysisAssumptions}" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="8" />
+                    </Expander>
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding TheoryRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Metric" Binding="{Binding MetricName}" Width="190" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding SimulatedValue}" Width="95" />
+                            <DataGridTextColumn Header="Theory / approximation" Binding="{Binding ReferenceValue}" Width="145" />
+                            <DataGridTextColumn Header="Class" Binding="{Binding Classification}" Width="95" />
+                            <DataGridTextColumn Header="Signed difference" Binding="{Binding SignedDifference}" Width="110" />
+                            <DataGridTextColumn Header="Absolute difference" Binding="{Binding AbsoluteDifference}" Width="120" />
+                            <DataGridTextColumn Header="Absolute error" Binding="{Binding PercentageError}" Width="105" />
+                            <DataGridTextColumn Header="Cohort / window" Binding="{Binding ObservationOrCohort}" Width="220" />
+                            <DataGridTextColumn Header="Limitations" Binding="{Binding Limitation}" Width="260" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>
+

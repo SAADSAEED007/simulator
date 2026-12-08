@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QueueSimulator.Core/QueueSimulator.Core.csproj" />
+    <Project Path="src/QueueSimulator.Desktop/QueueSimulator.Desktop.csproj" />
+    <Project Path="src/QueueSimulator.Engine/QueueSimulator.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QueueSimulator.Tests/QueueSimulator.Tests.csproj" />
+    <Project Path="tests/QueueSimulator.Desktop.Tests/QueueSimulator.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>
