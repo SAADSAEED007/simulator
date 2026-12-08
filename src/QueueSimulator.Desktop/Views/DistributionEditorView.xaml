@@ -4,7 +4,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
     </UserControl.Resources>
-    <GroupBox Header="{Binding EditorTitle}" Padding="10" Margin="0,0,10,10">
+    <GroupBox Header="{Binding EditorTitle}" Padding="{StaticResource Space3}" Margin="0,0,8,8">
         <StackPanel>
             <ComboBox ItemsSource="{Binding AvailableDistributions}"
                       SelectedItem="{Binding DistributionType, UpdateSourceTrigger=PropertyChanged}"
@@ -45,7 +45,7 @@
                 <TextBlock Text="Observations (comma separated)" Margin="0,4,0,3" />
                 <TextBox Text="{Binding ObservationsText, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
-            <TextBlock Text="Enter finite positive values. Uniform lower bound may be zero." FontSize="11" Foreground="#586174" Margin="0,8,0,0" />
+            <TextBlock Text="Enter finite positive values. Uniform lower bound may be zero." Style="{StaticResource BodySecondary}" Margin="0,8,0,0" />
         </StackPanel>
     </GroupBox>
 </UserControl>

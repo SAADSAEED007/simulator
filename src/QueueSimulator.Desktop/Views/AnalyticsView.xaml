@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              xmlns:controls="clr-namespace:QueueSimulator.Desktop.Controls"
-             Padding="20">
+             Padding="{StaticResource Space4}">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -12,33 +12,33 @@
         </Grid.RowDefinitions>
 
         <DockPanel Margin="0,0,0,16">
-            <TextBlock Text="Simulation Analytics" FontSize="22" FontWeight="SemiBold" DockPanel.Dock="Left" />
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" Padding="12,6" HorizontalAlignment="Right" />
+            <TextBlock Text="Simulation Analytics" Style="{StaticResource PageTitle}" DockPanel.Dock="Left" />
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Height="38" Padding="12,6" />
         </DockPanel>
 
         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
-            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Avg Waiting Time" Foreground="#57606A" FontSize="12" />
-                    <TextBlock Text="{Binding AverageWaitingTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="Avg Waiting Time" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding AverageWaitingTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
-            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Avg Turnaround Time" Foreground="#57606A" FontSize="12" />
-                    <TextBlock Text="{Binding AverageTurnaroundTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="Avg Turnaround Time" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding AverageTurnaroundTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
-            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,8,0" Background="White">
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Avg Interarrival Time" Foreground="#57606A" FontSize="12" />
-                    <TextBlock Text="{Binding AverageInterarrivalTime, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="Avg Interarrival Time" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding AverageInterarrivalTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
-            <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+            <Border Style="{StaticResource CardBorder}" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="Time-Weighted Avg Queue" Foreground="#57606A" FontSize="12" />
-                    <TextBlock Text="{Binding TimeWeightedAverageQueueLength, StringFormat=F4}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="Time-Weighted Avg Queue" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{Binding TimeWeightedAverageQueueLength, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -52,7 +52,7 @@
             </TabItem>
             <TabItem Header="Gantt timeline">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Foreground="#57606A"
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Style="{StaticResource BodySecondary}"
                                Text="Service blocks use proportional simulation time. Interrupted, resumed, idle, and horizon-truncated intervals remain separate. Scroll horizontally to inspect long runs." />
                     <controls:GanttChartControl Lanes="{Binding GanttLanes}"
                                                 Horizon="{Binding ObservationHorizon}"
@@ -61,7 +61,7 @@
             </TabItem>
             <TabItem Header="Waiting time">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Foreground="#57606A" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Style="{StaticResource BodySecondary}" />
                     <lvc:CartesianChart Series="{Binding WaitingSeries}"
                                         XAxes="{Binding WaitingXAxes}" YAxes="{Binding WaitingYAxes}"
                                         ZoomMode="X" />
@@ -69,7 +69,7 @@
             </TabItem>
             <TabItem Header="Arrival gaps">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding ArrivalDescription}" Foreground="#57606A" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding ArrivalDescription}" Style="{StaticResource BodySecondary}" />
                     <lvc:CartesianChart Series="{Binding ArrivalSeries}"
                                         XAxes="{Binding ArrivalXAxes}" YAxes="{Binding ArrivalYAxes}"
                                         ZoomMode="X" />
@@ -77,7 +77,7 @@
             </TabItem>
             <TabItem Header="Turnaround">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Foreground="#57606A" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding CohortDescription}" Style="{StaticResource BodySecondary}" />
                     <lvc:CartesianChart Series="{Binding TurnaroundSeries}"
                                         XAxes="{Binding TurnaroundXAxes}" YAxes="{Binding TurnaroundYAxes}"
                                         ZoomMode="X" />
@@ -85,7 +85,7 @@
             </TabItem>
             <TabItem Header="Queue length">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding QueueAreaDescription}" Foreground="#57606A" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding QueueAreaDescription}" Style="{StaticResource BodySecondary}" />
                     <lvc:CartesianChart Series="{Binding QueueSeries}"
                                         XAxes="{Binding QueueXAxes}" YAxes="{Binding QueueYAxes}"
                                         ZoomMode="X" />
@@ -93,7 +93,7 @@
             </TabItem>
             <TabItem Header="Priority metrics" IsEnabled="{Binding PriorityGraphsApplicable}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding PriorityDescription}" Foreground="#57606A" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8" Text="{Binding PriorityDescription}" Style="{StaticResource BodySecondary}" />
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />

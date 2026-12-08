@@ -3,8 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:QueueSimulator.Desktop.ViewModels"
         xmlns:views="clr-namespace:QueueSimulator.Desktop.Views"
-        Title="Queueing System Simulator" Height="820" Width="1280" MinHeight="650" MinWidth="1000"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackgroundBrush}">
+        Title="QueueSimulator" Height="720" Width="1320" MinHeight="620" MinWidth="900"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackgroundBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><views:DashboardView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SimulationSetupViewModel}"><views:SimulationSetupView /></DataTemplate>
@@ -14,21 +15,25 @@
         <DataTemplate DataType="{x:Type vm:GoodnessOfFitViewModel}"><views:GoodnessOfFitView /></DataTemplate>
     </Window.Resources>
     <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="#17243A" Padding="16">
-            <StackPanel>
-                <TextBlock Text="QueueSimulator" Foreground="White" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" />
-                <TextBlock Text="Discrete Event Engine" Foreground="#CBD5E4" FontSize="12" Margin="0,0,0,24" />
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateDashboardCommand}"><TextBlock Text="&#x2302;   Dashboard" Foreground="White" /></Button>
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateSetupCommand}"><TextBlock Text="&#x2699;   Simulation Setup" Foreground="White" /></Button>
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateResultsCommand}"><TextBlock Text="&#x25A4;   Simulation Results" Foreground="White" /></Button>
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateAnalyticsCommand}"><TextBlock Text="&#x25F7;   Analytics and Graphs" Foreground="White" /></Button>
-                <Separator Margin="0,16,0,12" Background="#53627A" />
-                <TextBlock Text="ANALYSIS TOOLS" Foreground="#AAB7CA" FontSize="10" FontWeight="SemiBold" Margin="8,0,0,8" />
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateCostAnalysisCommand}"><TextBlock Text="¤   Cost Analysis" Foreground="White" /></Button>
-                <Button Style="{StaticResource NavigationButton}" Command="{Binding NavigateGoodnessOfFitCommand}"><TextBlock Text="Goodness of Fit" Foreground="White" /></Button>
-            </StackPanel>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="232" MinWidth="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="{StaticResource ShellSidebarBrush}">
+            <Grid Margin="17,22,16,18">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="24"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,0,0,0">
+                    <Viewbox Width="38" Height="38" Margin="0,0,11,0"><Grid Width="34" Height="34"><Path Data="M17,1 L32,9.5 L32,26.5 L17,35 L2,26.5 L2,9.5 Z" Stroke="#60A5FA" StrokeThickness="2.2" StrokeLineJoin="Round"/><Path Data="M9,18 L14,23 L25,11" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Grid></Viewbox>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="QueueSimulator" Foreground="White" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Discrete Event Simulation" Foreground="#A8B5C9" FontSize="11.5" Margin="0,3,0,0"/></StackPanel>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Text="WORKSPACE" Foreground="#94A3B8" FontSize="11" FontWeight="SemiBold" Margin="9,0,0,9"/>
+                <StackPanel Grid.Row="3" KeyboardNavigation.TabNavigation="Once">
+                    <Button Style="{StaticResource NavigationButton}" Tag="{Binding IsSetupCurrent}" Command="{Binding NavigateSetupCommand}" AutomationProperties.Name="Simulation Setup"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource NavigationIcon}" Data="M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 M8,12 L16,12 M8,16 L13,16"/><TextBlock Text="Simulation Setup" Style="{StaticResource NavigationLabel}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button Style="{StaticResource NavigationButton}" Tag="{Binding IsDashboardCurrent}" Command="{Binding NavigateDashboardCommand}" AutomationProperties.Name="Live Simulation"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource NavigationIcon}" Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M12,7 L12,12 L16,14"/><TextBlock Text="Live Simulation" Style="{StaticResource NavigationLabel}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button Style="{StaticResource NavigationButton}" Tag="{Binding IsResultsCurrent}" Command="{Binding NavigateResultsCommand}" AutomationProperties.Name="Results"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource NavigationIcon}" Data="M5,3 L16,3 L20,7 L20,21 L5,21 Z M15,3 L15,8 L20,8 M8,12 L17,12 M8,16 L17,16"/><TextBlock Text="Results" Style="{StaticResource NavigationLabel}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button Style="{StaticResource NavigationButton}" Tag="{Binding IsAnalyticsCurrent}" Command="{Binding NavigateAnalyticsCommand}" AutomationProperties.Name="Analytics"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource NavigationIcon}" Data="M4,20 L4,4 M4,20 L21,20 M7,16 L11,11 L14,14 L20,7"/><TextBlock Text="Analytics" Style="{StaticResource NavigationLabel}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                </StackPanel>
+            </Grid>
         </Border>
-        <ContentControl Grid.Column="1" Content="{Binding CurrentViewModel}" />
+        <Grid Grid.Column="1" Background="{StaticResource WorkspaceGradientBrush}">
+            <ContentControl Margin="{StaticResource Space4}" Content="{Binding CurrentViewModel}" />
+        </Grid>
     </Grid>
 </Window>

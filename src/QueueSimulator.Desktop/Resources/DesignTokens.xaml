@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="ShellSidebarColor">#0F172A</Color>
+    <Color x:Key="ShellAccentColor">#2563EB</Color>
+    <Color x:Key="ShellWorkspaceColor">#F1F5F9</Color>
+    <Color x:Key="ShellInkColor">#0F172A</Color>
+    <Color x:Key="ShellMutedColor">#64748B</Color>
+    <Color x:Key="ShellBorderColor">#CBD5E1</Color>
+    <Color x:Key="ShellSuccessColor">#10B981</Color>
+    <Color x:Key="ShellWarningColor">#F59E0B</Color>
+    <Color x:Key="ShellErrorColor">#EF4444</Color>
+    <SolidColorBrush x:Key="ShellSidebarBrush" Color="{StaticResource ShellSidebarColor}" />
+    <SolidColorBrush x:Key="ShellAccentBrush" Color="{StaticResource ShellAccentColor}" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource ShellAccentColor}" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#1D4ED8" />
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource ShellWorkspaceColor}" />
+    <LinearGradientBrush x:Key="WorkspaceGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F8FAFC" Offset="0" />
+        <GradientStop Color="#F1F5F9" Offset="0.55" />
+        <GradientStop Color="#EAF1F8" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />
+    <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#E8FFFFFF" Offset="0" />
+        <GradientStop Color="#DFFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource ShellInkColor}" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource ShellMutedColor}" />
+    <SolidColorBrush x:Key="StatusTextBrush" Color="#334155" />
+    <SolidColorBrush x:Key="BorderBrushSoft" Color="{StaticResource ShellBorderColor}" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource ShellSuccessColor}" />
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource ShellWarningColor}" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ShellErrorColor}" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#EFF6FF" />
+    <SolidColorBrush x:Key="ControlFocusBrush" Color="#93C5FD" />
+    <SolidColorBrush x:Key="GridAlternateBrush" Color="#F8FAFC" />
+    <Thickness x:Key="Space1">4</Thickness>
+    <Thickness x:Key="Space2">8</Thickness>
+    <Thickness x:Key="Space3">12</Thickness>
+    <Thickness x:Key="Space4">16</Thickness>
+    <Thickness x:Key="Space5">20</Thickness>
+    <Thickness x:Key="Space6">24</Thickness>
+    <Thickness x:Key="Space7">32</Thickness>
+    <CornerRadius x:Key="RadiusSmall">6</CornerRadius>
+    <CornerRadius x:Key="RadiusMedium">10</CornerRadius>
+    <CornerRadius x:Key="RadiusLarge">14</CornerRadius>
+</ResourceDictionary>
