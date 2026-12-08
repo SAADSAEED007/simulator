@@ -2,6 +2,12 @@
 [Bb]in/
 [Oo]bj/
 
+# Local phase verification outputs and pre-change snapshots
+/src/*/artifacts/phase3_1/
+/tests/*/artifacts/phase3_1/
+/tests/*/artifacts/phase1.2/
+/artifacts/phase3_1/prechange/
+
 # Visual Studio and IDE state
 .vs/
 .vscode/

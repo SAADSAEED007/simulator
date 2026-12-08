@@ -1,64 +1,196 @@
 <UserControl x:Class="QueueSimulator.Desktop.Views.DashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             DataContextChanged="OnDataContextChanged"
+             Loaded="OnLoaded"
+             Unloaded="OnUnloaded"
+             FocusVisualStyle="{x:Null}"
              Padding="{StaticResource Space4}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <TextBlock Text="Simulation dashboard" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Live engine state and the current observation snapshot." Style="{StaticResource BodySecondary}" Margin="0,0,0,16" />
-            <WrapPanel>
-                <Border Style="{StaticResource CardBorder}" Width="205"><StackPanel><TextBlock Text="State" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding DisplayState}" Style="{StaticResource MetricValueSecondary}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Width="205"><StackPanel><TextBlock Text="Simulation clock" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding CurrentClock, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Width="205"><StackPanel><TextBlock Text="Admitted / completed" Style="{StaticResource FieldLabel}"/><TextBlock Style="{StaticResource MetricValueSecondary}"><Run Text="{Binding TotalArrivalsCount}"/><Run Text=" / "/><Run Text="{Binding CompletedCustomersCount}"/></TextBlock></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Width="205"><StackPanel><TextBlock Text="Queue / busy servers" Style="{StaticResource FieldLabel}"/><TextBlock Style="{StaticResource MetricValueSecondary}"><Run Text="{Binding QueuedCustomersCount}"/><Run Text=" / "/><Run Text="{Binding BusyServersCount}"/><Run Text=" of "/><Run Text="{Binding TotalServersCount}"/></TextBlock></StackPanel></Border>
-            </WrapPanel>
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <DataTemplate DataType="{x:Type vm:DashboardQueueCustomer}" xmlns:vm="clr-namespace:QueueSimulator.Desktop.ViewModels">
+            <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="7" Padding="7,3" Margin="0,0,6,5">
+                <TextBlock Text="{Binding DisplayText}" Foreground="{StaticResource TextBrush}"/>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DashboardServerStatus}" xmlns:vm="clr-namespace:QueueSimulator.Desktop.ViewModels">
+            <Border BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,6,6" MinWidth="112">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#ECFDF5"/>
+                        <Setter Property="BorderBrush" Value="#A7F3D0"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                <Setter Property="Background" Value="#FEF3C7"/>
+                                <Setter Property="BorderBrush" Value="#FCD34D"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ServerId, StringFormat=Server {0}}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+                    <TextBlock Text="{Binding StatusSummary}" Margin="8,0,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#047857"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="Foreground" Value="#92400E"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
 
-            <Border Style="{StaticResource CardBorder}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  FocusVisualStyle="{x:Null}">
+        <StackPanel>
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="Run controls" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel Margin="0,0,0,8">
-                        <Button Content="Run" Command="{Binding RunToCompletionCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
-                        <Button Content="Pause" Command="{Binding PauseCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
-                        <Button Content="Resume" Command="{Binding ResumeCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
-                        <Button Content="Stop / keep partial results" Command="{Binding StopCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
-                        <Button Content="Reset" Command="{Binding ResetCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
-                        <Button Content="Step one event" Command="{Binding StepCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
-                    </WrapPanel>
-                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="8" />
-                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="{StaticResource StatusTextBrush}" Margin="0,10,0,0" />
+                    <TextBlock Text="Live Simulation" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{Binding ConfigurationSummary}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="#E0F2FE" BorderBrush="#BAE6FD" BorderThickness="1" CornerRadius="9" Padding="12,7" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayState}" Foreground="#075985" FontWeight="SemiBold"/>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardBorder}" Padding="12"
+                    Visibility="{Binding ShowTerminationSummary, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding TerminationSummary}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Final observation snapshot" Foreground="{StaticResource MutedTextBrush}" FontWeight="SemiBold" Margin="0,4,0,0"
+                               Visibility="{Binding IsFinalSnapshot, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Observed performance" Style="{StaticResource SectionTitle}" Margin="0,2,0,8" />
-            <UniformGrid Columns="4">
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Mean waiting" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AverageWaitingTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Completed cohort · "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Mean turnaround" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AverageTurnaroundTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Completed cohort · "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Mean response" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AverageResponseTime, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Started service · "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Throughput" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding Throughput, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Per "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Average queue length" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AverageQueueLength, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Time weighted; waiting only" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Average number in system" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AverageNumberInSystem, StringFormat=F4}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Time weighted" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Overall utilization" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding OverallUtilization, StringFormat=P2}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Configured server capacity" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Initial / any waiting" Style="{StaticResource FieldLabel}"/><TextBlock Style="{StaticResource MetricValueSecondary}"><Run Text="{Binding InitialWaitingProbability, StringFormat=P1}"/><Run Text=" / "/><Run Text="{Binding AnyWaitingProbability, StringFormat=P1}"/></TextBlock><TextBlock Text="First-service delay / any total delay" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="Empty-system fraction" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding EmptySystemFraction, StringFormat=P2}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Observation-time fraction" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}"><StackPanel><TextBlock Text="All servers busy" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AllBusyFraction, StringFormat=P2}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Observation-time fraction" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
+            <UniformGrid Columns="4" Margin="0,0,0,2"
+                         Visibility="{Binding ShowPreparedContent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Border Style="{StaticResource CardBorder}" Padding="13"><StackPanel><TextBlock Text="Mean waiting time" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding MeanWaitingDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Completed-customer cohort · "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
+                <Border Style="{StaticResource CardBorder}" Padding="13"><StackPanel><TextBlock Text="Mean turnaround time" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding MeanTurnaroundDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Completed-customer cohort · "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel></Border>
+                <Border Style="{StaticResource CardBorder}" Padding="13"><StackPanel><TextBlock Text="Overall utilization" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding UtilizationDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Observed configured server capacity" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
+                <Border Style="{StaticResource CardBorder}" Padding="13"><StackPanel><TextBlock Text="Average queue length" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding QueueLengthDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Time weighted · waiting customers" Style="{StaticResource MetricDescription}"/></StackPanel></Border>
             </UniformGrid>
 
-            <Border Style="{StaticResource CardBorder}">
-                <StackPanel>
-                    <TextBlock Text="Upcoming events" Style="{StaticResource SectionTitle}" />
-                    <ListView ItemsSource="{Binding UpcomingEvents}" MaxHeight="240" BorderThickness="0">
-                        <ListView.View><GridView>
-                            <GridViewColumn Header="Seq" DisplayMemberBinding="{Binding SequenceNumber}" Width="65" />
-                            <GridViewColumn Header="Time" DisplayMemberBinding="{Binding ScheduledTime, StringFormat=F4}" Width="110" />
-                            <GridViewColumn Header="Event" DisplayMemberBinding="{Binding EventType}" Width="130" />
-                            <GridViewColumn Header="Customer" DisplayMemberBinding="{Binding CustomerId}" Width="100" />
-                            <GridViewColumn Header="Server" DisplayMemberBinding="{Binding ServerId}" Width="90" />
-                            <GridViewColumn Header="Priority" DisplayMemberBinding="{Binding Priority}" Width="90" />
-                        </GridView></ListView.View>
-                    </ListView>
-                </StackPanel>
+            <Border Style="{StaticResource CardBorder}" Padding="12">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,14,0" VerticalAlignment="Center"
+                                Visibility="{Binding ShowSimulationClock, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="Simulation clock" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="{Binding ClockDisplay}" Style="{StaticResource MetricValueSecondary}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <WrapPanel>
+                            <Button Content="Configure simulation" Command="{Binding NavigateToSetupCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowConfigureAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Run simulation" Command="{Binding RunToCompletionCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowRunAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Step one event" Command="{Binding StepCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowStepAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Pause" Command="{Binding PauseCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowPauseAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Resume" Command="{Binding ResumeCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowResumeAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Stop and keep partial results" Command="{Binding StopCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowStopAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="Reset run" Command="{Binding ResetCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowResetAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="View results" Command="{Binding NavigateToResultsCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowSecondaryResultsAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="View results" Command="{Binding NavigateToResultsCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,5"
+                                    Visibility="{Binding ShowPrimaryResultsAction, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,5"
+                                        Visibility="{Binding ShowSpeedSelector, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="Speed" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox ItemsSource="{Binding ExecutionSpeeds}" SelectedItem="{Binding SelectedExecutionSpeed, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding CanChangeExecutionSpeed}" Width="96" Height="34"/>
+                            </StackPanel>
+                        </WrapPanel>
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" IsIndeterminate="{Binding ProgressIsIndeterminate}" Height="7" Margin="0,3,0,3"
+                                     Visibility="{Binding ShowProgressIndicator, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <TextBlock Text="{Binding ProgressSummary}" Style="{StaticResource MetricDescription}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Width="218" Margin="14,0,0,0" VerticalAlignment="Center"
+                                Visibility="{Binding ShowRunCounters, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,6,0"><TextBlock Text="Admitted" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding TotalArrivalsCount}" Style="{StaticResource MetricValueSecondary}"/></StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,6,0"><TextBlock Text="Completed" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding CompletedCustomersCount}" Style="{StaticResource MetricValueSecondary}"/></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Unfinished" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding UnfinishedCustomersCount}" Style="{StaticResource MetricValueSecondary}"/></StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource MetricDescription}" TextWrapping="Wrap" MaxWidth="230"
+                                   Visibility="{Binding ShowStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </StackPanel>
+                </Grid>
             </Border>
+
+            <Grid Margin="0,0,0,2" Visibility="{Binding ShowPreparedContent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.35*"/></Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,8,10" VerticalAlignment="Top">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <TextBlock Text="Queue and servers" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Grid.Row="1" Text="{Binding QueueCustomerSummary}" Style="{StaticResource BodySecondary}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <Grid Grid.Row="2" Height="{Binding QueueServerContentHeight}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
+                            <ScrollViewer Grid.Column="0" MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding WaitingCustomers}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+                            </ScrollViewer>
+                            <ScrollViewer Grid.Column="1" MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding ServerStatuses}"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <TextBlock Text="Future Event List" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Grid.Row="1" Text="{Binding FutureEventsSummary}" Style="{StaticResource BodySecondary}" Margin="0,0,0,5"/>
+                        <DataGrid x:Name="FutureEventGrid" Grid.Row="2" ItemsSource="{Binding UpcomingEvents}" IsReadOnly="True" AutoGenerateColumns="False"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" Height="120" MinHeight="100" MaxHeight="160"
+                                  EnableRowVirtualization="True" ScrollViewer.CanContentScroll="True"
+                                  Visibility="{Binding ShowFutureEventsGrid, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Sequence" Binding="{Binding SequenceNumber}" Width="75"/>
+                                <DataGridTextColumn Header="Simulation time" Binding="{Binding ScheduledTime, StringFormat=F4}" Width="115"/>
+                                <DataGridTextColumn Header="Event" Binding="{Binding EventTypeLabel}" Width="*" MinWidth="125"/>
+                                <DataGridTextColumn Header="Customer" Binding="{Binding CustomerId, TargetNullValue=—}" Width="85"/>
+                                <DataGridTextColumn Header="Server" Binding="{Binding ServerId, TargetNullValue=—}" Width="70"/>
+                                <DataGridTextColumn Header="Priority" Binding="{Binding Priority, TargetNullValue=—}" Width="65"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Grid.Row="2" Text="No events are currently available." Style="{StaticResource BodySecondary}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   Visibility="{Binding ShowFutureEventsEmptyState, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Expander Header="Detailed statistics" Margin="0,0,0,10"
+                      Visibility="{Binding ShowPreparedContent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <UniformGrid Columns="4" Margin="8">
+                    <StackPanel Margin="8"><TextBlock Text="Mean response time" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding MeanResponseDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Completed-customer cohort" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Throughput" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding ThroughputDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Style="{StaticResource MetricDescription}"><Run Text="Customers per "/><Run Text="{Binding TimeUnitLabel}"/></TextBlock></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Average number in system" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding NumberInSystemDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Time weighted · queue plus service" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Initial / any waiting" Style="{StaticResource FieldLabel}"/><TextBlock Style="{StaticResource MetricValueSecondary}"><Run Text="{Binding InitialWaitingDisplay}"/><Run Text=" / "/><Run Text="{Binding AnyWaitingDisplay}"/></TextBlock><TextBlock Text="Arrival delay / any total delay" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Empty-system fraction" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding EmptySystemDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Observation-time fraction" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="All servers busy" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding AllBusyDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Observation-time fraction" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Maximum observed queue" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding MaxQueueDisplay}" Style="{StaticResource MetricValueSecondary}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Pending events" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding FutureEventsCount}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Shown in engine order above" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Mean interarrival time" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding InterarrivalDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Interarrival cohort · time units" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Mean service requirement" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding ServiceRequirementDisplay}" Style="{StaticResource MetricValueSecondary}"/><TextBlock Text="Admitted-customer cohort · time units" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Observed busy / idle server-time" Style="{StaticResource FieldLabel}"/><TextBlock Style="{StaticResource MetricValueSecondary}"><Run Text="{Binding ObservedBusyDisplay}"/><Run Text=" / "/><Run Text="{Binding ObservedIdleDisplay}"/></TextBlock><TextBlock Text="Server-time units" Style="{StaticResource MetricDescription}"/></StackPanel>
+                    <StackPanel Margin="8"><TextBlock Text="Preemptions" Style="{StaticResource FieldLabel}"/><TextBlock Text="{Binding PreemptionDisplay}" Style="{StaticResource MetricValueSecondary}"/></StackPanel>
+                </UniformGrid>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
-

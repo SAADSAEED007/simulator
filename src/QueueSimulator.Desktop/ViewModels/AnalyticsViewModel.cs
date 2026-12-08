@@ -7,6 +7,7 @@ using LiveChartsCore.SkiaSharpView;
 using QueueSimulator.Core.Abstractions;
 using QueueSimulator.Core.Models;
 using QueueSimulator.Core.Enums;
+using QueueSimulator.Desktop.Services;
 
 namespace QueueSimulator.Desktop.ViewModels;
 
@@ -15,6 +16,7 @@ public sealed partial class AnalyticsViewModel : ObservableObject
     private readonly ISimulationEngine _engine;
     private readonly ISimulationVisualizationDataService _visualizations;
     private readonly IQueueingAnalysisService _analysis;
+    private readonly SimulationRunStatus _runStatus;
 
     public ObservableCollection<TheoryComparisonRow> TheoryRows { get; } = [];
 
@@ -78,21 +80,30 @@ public sealed partial class AnalyticsViewModel : ObservableObject
     [ObservableProperty] private string _timeUnitLabel = "simulation time units";
 
     public AnalyticsViewModel(ISimulationEngine engine, ISimulationVisualizationDataService visualizations,
-        IQueueingAnalysisService analysis)
+        IQueueingAnalysisService analysis, SimulationRunStatus? runStatus = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _visualizations = visualizations ?? throw new ArgumentNullException(nameof(visualizations));
         _analysis = analysis ?? throw new ArgumentNullException(nameof(analysis));
+        _runStatus = runStatus ?? new SimulationRunStatus();
         Refresh();
     }
 
     [RelayCommand]
     public void Refresh()
     {
-        SimulationStatistics stats = _engine.GetSnapshot();
-        TimeUnitLabel = _engine.Configuration?.TimeUnitLabel ?? "simulation time units";
-        SimulationVisualizationData data = _visualizations.Create(stats, _engine.Trace, _engine.Configuration);
-        RefreshTheory(stats, _engine.Configuration);
+        SimulationStatistics stats;
+        SimulationConfiguration? configuration;
+        IReadOnlyList<SimulationTraceRecord> trace;
+        lock (_runStatus.SyncRoot)
+        {
+            stats = _engine.GetSnapshot();
+            configuration = _engine.Configuration;
+            trace = _engine.Trace;
+        }
+        TimeUnitLabel = configuration?.TimeUnitLabel ?? "simulation time units";
+        SimulationVisualizationData data = _visualizations.Create(stats, trace, configuration);
+        RefreshTheory(stats, configuration);
 
         TotalArrivals = stats.TotalArrivals;
         CompletedCustomers = stats.CompletedCustomers;

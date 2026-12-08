@@ -44,7 +44,7 @@ public partial class App : Application
         services.AddSingleton<GoodnessOfFitCsvExportService>();
 
         services.AddSingleton<MainViewModel>();
-        services.AddTransient<DashboardViewModel>();
+        services.AddSingleton<DashboardViewModel>();
         services.AddTransient<SimulationSetupViewModel>();
         services.AddTransient<AnalyticsViewModel>();
         services.AddTransient<ResultsViewModel>();

@@ -32,7 +32,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NavigateDashboard() => _navigationService.NavigateTo<DashboardViewModel>();
+    private void NavigateDashboard()
+    {
+        _navigationService.NavigateTo<DashboardViewModel>();
+        if (_navigationService.CurrentViewModel is DashboardViewModel dashboard)
+            dashboard.RefreshFromEngine();
+    }
 
     [RelayCommand]
     private void NavigateSetup() => _navigationService.NavigateTo<SimulationSetupViewModel>();

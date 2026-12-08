@@ -263,13 +263,22 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     {
         ValidateConfiguration();
         if (!IsConfigurationValid) return;
-        if (_runStatus?.IsActive == true)
+        object engineGate = _runStatus?.SyncRoot ?? _engine;
+        bool active;
+        SimulationState engineState;
+        lock (engineGate)
+        {
+            active = _runStatus?.IsActive == true;
+            engineState = _engine.State;
+        }
+        if (active)
         {
             IsConfigurationValid = false;
             ValidationMessage = "A simulation is actively running. Stop it from Live Simulation before preparing another simulation.";
             return;
         }
-        if (_engine.State != SimulationState.NotStarted)
+        bool replaceConfirmed = false;
+        if (engineState != SimulationState.NotStarted)
         {
             const string message = "Preparing this configuration will replace the current simulation and its results. Continue?";
             bool confirmed = _confirmReplacement?.Invoke(message) ??
@@ -279,17 +288,27 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
                 ValidationMessage = "Preparation cancelled; the current simulation and its results are unchanged.";
                 return;
             }
+            replaceConfirmed = true;
         }
         try
         {
             SimulationConfiguration configuration = BuildConfiguration();
-            _engine.Initialize(configuration);
+            lock (engineGate)
+            {
+                if (_runStatus?.IsActive == true)
+                    throw new InvalidOperationException("A simulation started while this configuration was being prepared. Stop it before replacing the run.");
+                if (_engine.State != SimulationState.NotStarted && !replaceConfirmed)
+                    throw new InvalidOperationException("The current run changed while confirmation was pending. Review it before preparing another simulation.");
+                _engine.Initialize(configuration);
+            }
             ValidationMessage = UseManualDataset
                 ? $"Initialized {ManualCustomers.Count} manual customers; no stochastic arrivals will be generated."
                 : $"Initialized {SelectedModelType} with seed {RandomSeed} and {ServerCount} server(s).";
             _navigation?.NavigateTo<DashboardViewModel>();
+            if (_navigation?.CurrentViewModel is DashboardViewModel dashboard)
+                dashboard.RefreshFromEngine();
         }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or InvalidOperationException)
         {
             IsConfigurationValid = false;
             ValidationMessage = ex.Message;

@@ -20,6 +20,7 @@ public sealed partial class GoodnessOfFitViewModel : ObservableObject
     private readonly IDistributionCdfService _cdf;
     private readonly ISimulationEngine _engine;
     private readonly GoodnessOfFitCsvExportService _csv;
+    private readonly SimulationRunStatus _runStatus;
 
     public IReadOnlyList<GoodnessOfFitDistributionOption> Distributions { get; } =
     [
@@ -85,13 +86,15 @@ public sealed partial class GoodnessOfFitViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<KolmogorovSmirnovDisplayPoint> _ksCalculationRows = [];
 
     public GoodnessOfFitViewModel(IGoodnessOfFitService service, IKolmogorovSmirnovTestService ksService,
-        IDistributionCdfService cdf, ISimulationEngine engine, GoodnessOfFitCsvExportService csv)
+        IDistributionCdfService cdf, ISimulationEngine engine, GoodnessOfFitCsvExportService csv,
+        SimulationRunStatus? runStatus = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _ksService = ksService ?? throw new ArgumentNullException(nameof(ksService));
         _cdf = cdf ?? throw new ArgumentNullException(nameof(cdf));
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _csv = csv ?? throw new ArgumentNullException(nameof(csv));
+        _runStatus = runStatus ?? new SimulationRunStatus();
     }
 
     public bool IsRawInput => SelectedInputMode.Mode is GoodnessOfFitInputMode.RawObservations or GoodnessOfFitInputMode.SimulationServiceSamples or GoodnessOfFitInputMode.SimulationInterarrivalSamples;
@@ -296,7 +299,9 @@ public sealed partial class GoodnessOfFitViewModel : ObservableObject
     private double[] ReadSimulationServices()
     {
         EnsureRun();
-        double[] values = _engine.GetSnapshot().CustomerResults.Select(customer => customer.RequiredServiceDuration).ToArray();
+        double[] values;
+        lock (_runStatus.SyncRoot)
+            values = _engine.GetSnapshot().CustomerResults.Select(customer => customer.RequiredServiceDuration).ToArray();
         if (values.Length == 0) throw new InvalidOperationException("The current run contains no admitted customers.");
         return values;
     }
@@ -304,15 +309,19 @@ public sealed partial class GoodnessOfFitViewModel : ObservableObject
     private double[] ReadSimulationInterarrivals()
     {
         EnsureRun();
-        double[] values = _engine.GetSnapshot().CustomerResults.Where(customer => customer.InterarrivalTime.HasValue)
-            .Select(customer => customer.InterarrivalTime!.Value).ToArray();
+        double[] values;
+        lock (_runStatus.SyncRoot)
+            values = _engine.GetSnapshot().CustomerResults.Where(customer => customer.InterarrivalTime.HasValue)
+                .Select(customer => customer.InterarrivalTime!.Value).ToArray();
         if (values.Length == 0) throw new InvalidOperationException("The current run has no observed successive interarrival intervals; cumulative arrival timestamps are not substituted.");
         return values;
     }
 
     private void EnsureRun()
     {
-        if (_engine.Configuration is null) throw new InvalidOperationException("Initialize and run a simulation before selecting its samples.");
+        bool configured;
+        lock (_runStatus.SyncRoot) configured = _engine.Configuration is not null;
+        if (!configured) throw new InvalidOperationException("Initialize and run a simulation before selecting its samples.");
     }
 
     private void RefreshChart()

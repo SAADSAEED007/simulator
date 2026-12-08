@@ -15,6 +15,7 @@ public sealed partial class ResultsViewModel : ObservableObject
 {
     private readonly ISimulationEngine _engine;
     private readonly CsvExportService _csv;
+    private readonly SimulationRunStatus _runStatus;
 
     public ObservableCollection<ResultSummaryMetric> Summary { get; } = [];
     public ObservableCollection<CustomerResult> Customers { get; } = [];
@@ -25,27 +26,38 @@ public sealed partial class ResultsViewModel : ObservableObject
     [ObservableProperty] private string _timeUnit = "simulation time units";
     [ObservableProperty] private bool _isPriorityRun;
 
-    public ResultsViewModel(ISimulationEngine engine, CsvExportService csv)
+    public ResultsViewModel(ISimulationEngine engine, CsvExportService csv, SimulationRunStatus? runStatus = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _csv = csv ?? throw new ArgumentNullException(nameof(csv));
+        _runStatus = runStatus ?? new SimulationRunStatus();
         Refresh();
     }
 
     [RelayCommand]
     public void Refresh()
     {
-        SimulationStatistics stats = _engine.GetSnapshot();
+        SimulationStatistics stats;
+        SimulationConfiguration? configuration;
+        SimulationState state;
+        SimulationTerminationReason terminationReason;
+        lock (_runStatus.SyncRoot)
+        {
+            stats = _engine.GetSnapshot();
+            configuration = _engine.Configuration;
+            state = _engine.State;
+            terminationReason = _engine.TerminationReason;
+        }
         Customers.Clear(); Servers.Clear(); Priorities.Clear(); Summary.Clear();
         foreach (CustomerResult customer in stats.CustomerResults) Customers.Add(customer);
         foreach (ServerResult server in stats.ServerResults) Servers.Add(server);
         foreach (PriorityStatistics item in stats.PriorityStatistics) Priorities.Add(item);
-        IsPriorityRun = _engine.Configuration?.Discipline == SchedulingDiscipline.PreemptivePriority;
-        TimeUnit = _engine.Configuration?.TimeUnitLabel ?? "simulation time units";
-        Status = _engine.Configuration is null
+        IsPriorityRun = configuration?.Discipline == SchedulingDiscipline.PreemptivePriority;
+        TimeUnit = configuration?.TimeUnitLabel ?? "simulation time units";
+        Status = configuration is null
             ? "No simulation has been initialized."
-            : _engine.State == SimulationState.Completed
-                ? $"{_engine.TerminationReason}; {stats.CompletedCustomers} of {stats.TotalArrivals} admitted customers completed. Time values: {TimeUnit}."
+            : state == SimulationState.Completed
+                ? $"{HumanTermination(terminationReason)}; {stats.CompletedCustomers} of {stats.TotalArrivals} admitted customers completed. Time values: {TimeUnit}."
                 : $"Partial snapshot at t={stats.TotalSimulationTime:F4} {TimeUnit}; unfinished result fields remain blank.";
 
         int waiting = stats.CustomerResults.Count(customer => customer.Status is CustomerStatus.Waiting or CustomerStatus.Preempted);
@@ -72,10 +84,24 @@ public sealed partial class ResultsViewModel : ObservableObject
     [RelayCommand] private void ExportCustomers() => Export("Customer results", "customers.csv", path => _csv.ExportCustomers(path, Customers, TimeUnit));
     [RelayCommand] private void ExportServers() => Export("Server results", "servers.csv", path => _csv.ExportServers(path, Servers, TimeUnit));
     [RelayCommand] private void ExportPriorities() => Export("Priority results", "priorities.csv", path => _csv.ExportPriorities(path, Priorities, TimeUnit));
-    [RelayCommand] private void ExportSummary() => Export("Simulation summary", "summary.csv", path => _csv.ExportSummary(path, _engine.GetSnapshot(), TimeUnit));
+    [RelayCommand]
+    private void ExportSummary()
+    {
+        SimulationStatistics snapshot;
+        lock (_runStatus.SyncRoot) snapshot = _engine.GetSnapshot();
+        Export("Simulation summary", "summary.csv", path => _csv.ExportSummary(path, snapshot, TimeUnit));
+    }
 
     private void Add(string label, string value, string definition) => Summary.Add(new(label, value, definition));
     private static string F(double value) => value.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string HumanTermination(SimulationTerminationReason reason) => reason switch
+    {
+        SimulationTerminationReason.MaximumSimulationTimeReached => "Time limit reached",
+        SimulationTerminationReason.MaximumCustomersCompleted => "Customer generation limit reached",
+        SimulationTerminationReason.EventListExhausted => "Supplied events exhausted",
+        _ => "Run completed"
+    };
 
     private void Export(string title, string fileName, Action<string> write)
     {

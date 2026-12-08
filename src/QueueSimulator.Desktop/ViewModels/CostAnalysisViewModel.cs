@@ -17,6 +17,7 @@ public sealed partial class CostAnalysisViewModel : ObservableObject
     private readonly IQueueingCostAnalysisService _costAnalysis;
     private readonly ISimulationEngine _engine;
     private readonly QueueCostCsvExportService _csv;
+    private readonly SimulationRunStatus _runStatus;
     private TimeUnitOption _previousTimeUnit;
 
     public SimulationSetupViewModel Setup { get; }
@@ -49,12 +50,13 @@ public sealed partial class CostAnalysisViewModel : ObservableObject
 
     public CostAnalysisViewModel(SimulationSetupViewModel setup,
         IQueueingCostAnalysisService costAnalysis, ISimulationEngine engine,
-        QueueCostCsvExportService csv)
+        QueueCostCsvExportService csv, SimulationRunStatus? runStatus = null)
     {
         Setup = setup ?? throw new ArgumentNullException(nameof(setup));
         _costAnalysis = costAnalysis ?? throw new ArgumentNullException(nameof(costAnalysis));
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _csv = csv ?? throw new ArgumentNullException(nameof(csv));
+        _runStatus = runStatus ?? new SimulationRunStatus();
 
         Setup.SelectedModelType = QueueingModelType.MMC;
         Setup.ServerCount = 1;
@@ -143,13 +145,18 @@ public sealed partial class CostAnalysisViewModel : ObservableObject
     {
         try
         {
-            if (_engine.Configuration is null)
-                throw new InvalidOperationException("Initialize and run a simulation before calculating observed cost.");
-            if (!string.Equals(_engine.Configuration.TimeUnitLabel, UnitLabel, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"The current run uses {_engine.Configuration.TimeUnitLabel}, while the cost inputs use {UnitLabel}. Configure matching units before comparing.");
+            SimulationStatistics snapshot;
+            SimulationConfiguration configuration;
+            lock (_runStatus.SyncRoot)
+            {
+                configuration = _engine.Configuration ??
+                    throw new InvalidOperationException("Initialize and run a simulation before calculating observed cost.");
+                snapshot = _engine.GetSnapshot();
+            }
+            if (!string.Equals(configuration.TimeUnitLabel, UnitLabel, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"The current run uses {configuration.TimeUnitLabel}, while the cost inputs use {UnitLabel}. Configure matching units before comparing.");
 
-            ObservedCost = _costAnalysis.CalculateObservedCost(_engine.GetSnapshot(),
-                _engine.Configuration.ServerCount, BuildCosts());
+            ObservedCost = _costAnalysis.CalculateObservedCost(snapshot, configuration.ServerCount, BuildCosts());
             StatusMessage = $"Observed cost over H={ObservedCost.ObservationDuration:G} {UnitLabel}: " +
                 $"operating {ObservedCost.ObservedOperatingCost:G8}, customer delay {ObservedCost.ApplicableCustomerCost:G8}, " +
                 $"total {ObservedCost.TotalAccumulatedCost:G8} {CurrencyLabel}.";

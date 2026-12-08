@@ -413,13 +413,19 @@ public sealed class DashboardControlTests
                 Rate = 10_000
             }
         });
-        var dashboard = new DashboardViewModel(engine);
+        var dashboard = new DashboardViewModel(engine, confirmReset: _ => true);
 
+        var pauseReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dashboard.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DashboardViewModel.IsPaused) && dashboard.IsPaused)
+                pauseReached.TrySetResult();
+        };
         dashboard.RunToCompletionCommand.Execute(null);
         Assert.True(dashboard.IsRunning);
         dashboard.PauseCommand.Execute(null);
+        await pauseReached.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(dashboard.IsPaused);
-        await Task.Delay(80);
         Assert.True(dashboard.IsRunning);
         Assert.NotEqual(SimulationState.Completed, engine.State);
 
@@ -429,7 +435,7 @@ public sealed class DashboardControlTests
         await dashboard.RunToCompletionCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.False(dashboard.IsRunning);
-        Assert.Contains("partial", dashboard.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("partial", dashboard.TerminationSummary, StringComparison.OrdinalIgnoreCase);
         Assert.True(engine.GetSnapshot().TotalArrivals < 1_000_000);
 
         dashboard.ResetCommand.Execute(null);
