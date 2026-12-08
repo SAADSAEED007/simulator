@@ -382,7 +382,7 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
         try
         {
             arrivalAdjusted = ArrivalDistributionEditor.SetAllowed(generalArrival
-                ? ConcreteDistributions
+                ? GeneralArrivalDistributions
                 : [DistributionType.Exponential]);
             serviceAdjusted = ServiceDistributionEditor.SetAllowed(generalService
                 ? ConcreteDistributions
@@ -405,6 +405,11 @@ public sealed partial class SimulationSetupViewModel : ObservableObject
     private static readonly DistributionType[] ConcreteDistributions =
     [DistributionType.Exponential, DistributionType.Deterministic, DistributionType.Uniform,
      DistributionType.Normal, DistributionType.Gamma, DistributionType.Erlang, DistributionType.Empirical];
+
+    private static readonly DistributionType[] GeneralArrivalDistributions =
+    [DistributionType.Exponential, DistributionType.Deterministic, DistributionType.Uniform,
+     DistributionType.Normal, DistributionType.Gamma, DistributionType.Erlang, DistributionType.Empirical,
+     DistributionType.Poisson];
 
     private void UpdatePreview()
     {

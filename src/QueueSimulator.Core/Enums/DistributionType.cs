@@ -12,6 +12,7 @@ public enum DistributionType
     Gamma,
     Erlang,
     Empirical,
-    General
+    General,
+    Poisson
 }
 

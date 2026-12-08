@@ -54,6 +54,57 @@ public sealed class QueueingAnalysisTests
     }
 
     [Fact]
+    public void DiscretePoissonArrivalsAreAnalyzedAsGeneralRatherThanExponential()
+    {
+        var config = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            Discipline = SchedulingDiscipline.FirstComeFirstServed,
+            MaxCustomers = 10,
+            ArrivalDistribution = new()
+            {
+                DistributionType = DistributionType.Poisson,
+                PoissonLambda = 1.8,
+                PoissonTimeStep = .5
+            },
+            ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = .25 }
+        };
+
+        QueueingAnalysisResult result = _analysis.Analyze(config);
+
+        Assert.Equal("Marchal G/G/1 approximation", result.MethodName);
+        Assert.Equal(.9, V(result.MeanInterarrivalTime), 12);
+        Assert.Equal(.45, V(result.ArrivalVariance), 12);
+        Assert.Equal(1 / .9, V(result.ArrivalRate), 12);
+        Assert.Equal(.45 / (.9 * .9), V(result.ArrivalSquaredCoefficientOfVariation), 12);
+        Assert.Equal(AnalysisValueStatus.Approximate, result.MeanWaitingTime.Status);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.ProbabilityOfWaiting.Status);
+    }
+
+    [Fact]
+    public void PoissonPriorityConfigurationDoesNotReceiveExactMM1PriorityFormulas()
+    {
+        var config = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            PriorityProbabilities = new Dictionary<int, double> { [1] = .5, [2] = .5 },
+            MaxCustomers = 10,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Exponential, Rate = 2 }
+        };
+
+        QueueingAnalysisResult result = _analysis.Analyze(config);
+
+        Assert.Contains("priority theory unavailable", result.MethodName, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(AnalysisValueStatus.Unavailable, result.MeanWaitingTime.Status);
+        Assert.NotEqual(AnalysisValueStatus.Exact, result.PriorityClassAnalysisStatus);
+        Assert.Equal(AnalysisValueStatus.Exact, result.ProbabilitySystemEmpty.Status);
+    }
+
+    [Fact]
     public void CaseC_Mmc3ErlangCReference()
     {
         QueueingAnalysisResult result = _analysis.Analyze(Config(QueueingModelType.MMC, 3,

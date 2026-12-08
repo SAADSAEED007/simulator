@@ -22,6 +22,8 @@ public sealed class SetupViewModelTests
 
         setup.SelectedModelType = QueueingModelType.GG1;
         Assert.Contains(DistributionType.Empirical, setup.ArrivalDistributionEditor.AvailableDistributions);
+        Assert.Contains(DistributionType.Poisson, setup.ArrivalDistributionEditor.AvailableDistributions);
+        Assert.DoesNotContain(DistributionType.Poisson, setup.ServiceDistributionEditor.AvailableDistributions);
         Assert.Contains(DistributionType.Empirical, setup.ServiceDistributionEditor.AvailableDistributions);
 
         setup.SelectedModelType = QueueingModelType.MG1;
@@ -41,6 +43,43 @@ public sealed class SetupViewModelTests
         Assert.Equal(3, priorityMgc.ServerCount);
         Assert.Equal(DistributionType.Gamma, priorityMgc.ServiceDistribution.DistributionType);
         Assert.Contains("only for M/M/1", setup.ModelInstruction);
+    }
+
+    [Fact]
+    public void DiscretePoissonIsAnArrivalOnlyGeneralModelOptionAndUnitConversionPreservesPhysicalMoments()
+    {
+        SimulationSetupViewModel setup = CreateSetup();
+        setup.SelectedModelType = QueueingModelType.GG1;
+        DistributionEditorViewModel arrival = setup.ArrivalDistributionEditor;
+        arrival.DistributionType = DistributionType.Poisson;
+        arrival.PoissonLambda = 1.8;
+
+        Assert.Contains(DistributionType.Poisson, arrival.AvailableDistributions);
+        Assert.DoesNotContain(DistributionType.Poisson, setup.ServiceDistributionEditor.AvailableDistributions);
+        Assert.Equal("Poisson (discrete interarrival)", arrival.DistributionOptions
+            .Single(option => option.Type == DistributionType.Poisson).DisplayName);
+        Assert.Equal(1.8, arrival.Build().PoissonLambda);
+        Assert.Equal(1, arrival.Build().PoissonTimeStep);
+
+        setup.SelectedTimeUnit = Assert.Single(setup.TimeUnits, unit => unit.Name == "Hours");
+        DistributionConfiguration hours = arrival.Build();
+        Assert.Equal(1.8, hours.PoissonLambda);
+        Assert.Equal(1.0 / 60, hours.PoissonTimeStep, 12);
+        Assert.Equal(1.8 / 60, hours.PoissonLambda * hours.PoissonTimeStep, 12);
+
+        setup.SelectedTimeUnit = Assert.Single(setup.TimeUnits, unit => unit.Name == "Seconds");
+        DistributionConfiguration seconds = arrival.Build();
+        Assert.Equal(1.8, seconds.PoissonLambda);
+        Assert.Equal(60, seconds.PoissonTimeStep, 10);
+        Assert.Equal(1.8 * 60, seconds.PoissonLambda * seconds.PoissonTimeStep, 10);
+
+        setup.SelectedDiscipline = SchedulingDiscipline.PreemptivePriority;
+        Assert.Contains(DistributionType.Poisson, arrival.AvailableDistributions);
+        Assert.True(setup.IsConfigurationValid, setup.ValidationMessage);
+
+        setup.SelectedModelType = QueueingModelType.MG1;
+        Assert.DoesNotContain(DistributionType.Poisson, arrival.AvailableDistributions);
+        Assert.Equal(DistributionType.Exponential, arrival.DistributionType);
     }
 
     [Fact]

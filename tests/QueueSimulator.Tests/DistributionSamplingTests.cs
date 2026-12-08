@@ -137,6 +137,7 @@ public sealed class DistributionSamplingTests
             new() { DistributionType = DistributionType.Normal, Mean = 4, StandardDeviation = 1 },
             new() { DistributionType = DistributionType.Gamma, Mean = 5, Variance = 20 },
             new() { DistributionType = DistributionType.Erlang, Shape = 2, Rate = 1 },
+            new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
             new() { DistributionType = DistributionType.Empirical, Observations = [1, 2, 3] }
         ];
 
@@ -148,6 +149,99 @@ public sealed class DistributionSamplingTests
 
         Assert.Throws<NotSupportedException>(() => DistributionSamplerFactory.Create(
             new DistributionConfiguration { DistributionType = DistributionType.General }));
+    }
+
+    [Theory]
+    [InlineData(1.8, .65, 2)]
+    [InlineData(2.8, .8, 4)]
+    [InlineData(1.8, 0, 0)]
+    public void PoissonInverseCdfUsesTheSmallestSupportValueWhoseCdfReachesTheDraw(
+        double lambda, double draw, int expected)
+    {
+        var sampler = new PoissonInterarrivalSampler(lambda);
+
+        Assert.Equal(expected, sampler.Sample(new FixedRandom(draw)));
+    }
+
+    [Fact]
+    public void PoissonMomentsIncludeTheDiscreteTimeStepScale()
+    {
+        var sampler = new PoissonInterarrivalSampler(2.8, .25);
+
+        Assert.Equal(.7, sampler.Moments.Mean, 12);
+        Assert.Equal(.175, sampler.Moments.Variance, 12);
+        Assert.Equal(Math.Sqrt(.175), sampler.Moments.StandardDeviation, 12);
+    }
+
+    [Fact]
+    public void PoissonSamplingHasExpectedMeanAndVarianceAndCanReturnZero()
+    {
+        var sampler = new PoissonInterarrivalSampler(1.8);
+        var random = new SeededRandomSource(96024);
+        const int count = 100_000;
+        double[] values = Enumerable.Range(0, count).Select(_ => sampler.Sample(random)).ToArray();
+        double mean = values.Average();
+        double variance = values.Select(value => (value - mean) * (value - mean)).Average();
+
+        Assert.Contains(0, values);
+        Assert.InRange(mean, 1.78, 1.82);
+        Assert.InRange(variance, 1.76, 1.84);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(700.0001)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void PoissonSamplerRejectsUnsupportedLambda(double lambda)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PoissonInterarrivalSampler(lambda));
+        Assert.Throws<ArgumentException>(() => new DistributionConfiguration
+        {
+            DistributionType = DistributionType.Poisson,
+            PoissonLambda = lambda
+        }.Validate("arrival"));
+    }
+
+    [Fact]
+    public void PoissonSamplerIsSeedReproducibleAndRejectsInvalidUniformDraws()
+    {
+        var first = new PoissonInterarrivalSampler(2.8);
+        var second = new PoissonInterarrivalSampler(2.8);
+        var random1 = new SeededRandomSource(8142);
+        var random2 = new SeededRandomSource(8142);
+
+        for (int i = 0; i < 100; i++)
+            Assert.Equal(first.Sample(random1), second.Sample(random2));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => first.Sample(new FixedRandom(double.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => first.Sample(new FixedRandom(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => first.Sample(new FixedRandom(-1)));
+    }
+
+    [Theory]
+    [InlineData(double.Epsilon)]
+    [InlineData(double.MaxValue)]
+    public void PoissonConfigurationRejectsTimeStepsWithUnrepresentableEffectiveMoments(double timeStep)
+    {
+        Assert.Throws<ArgumentException>(() => new DistributionConfiguration
+        {
+            DistributionType = DistributionType.Poisson,
+            PoissonLambda = timeStep == double.Epsilon ? double.Epsilon : 1.8,
+            PoissonTimeStep = timeStep
+        }.Validate("arrival"));
+    }
+
+    [Fact]
+    public void MaximumSupportedPoissonLambdaSamplesWithinTheBoundedInverseCdf()
+    {
+        var sampler = new PoissonInterarrivalSampler(PoissonInterarrivalSampler.MaximumLambda);
+
+        double sample = sampler.Sample(new FixedRandom(.5));
+
+        Assert.True(double.IsFinite(sample));
+        Assert.InRange(sample, 650, 750);
     }
 
     [Fact]

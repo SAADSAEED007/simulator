@@ -4,7 +4,8 @@ using QueueSimulator.Core.Models;
 namespace QueueSimulator.Core.Abstractions;
 
 /// <summary>
-/// Samples positive durations (e.g., interarrival or service times) from a configured distribution.
+/// Samples durations (e.g., interarrival or service times) from a configured distribution.
+/// Discrete Poisson interarrival sampling may produce zero; configured service samplers remain positive.
 /// </summary>
 public interface IDistributionSampler
 {

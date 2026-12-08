@@ -22,6 +22,7 @@ public static class DistributionSamplerFactory
             DistributionType.Normal => new NormalSampler(configuration.Mean, configuration.StandardDeviation),
             DistributionType.Gamma => CreateGamma(configuration),
             DistributionType.Erlang => new ErlangSampler(configuration.Shape, configuration.Rate),
+            DistributionType.Poisson => new PoissonInterarrivalSampler(configuration.PoissonLambda, configuration.PoissonTimeStep),
             DistributionType.Empirical => new EmpiricalSampler(configuration.Observations!),
             _ => throw new NotSupportedException(
                 $"Distribution '{configuration.DistributionType}' is a category or is not supported by the sampler factory.")

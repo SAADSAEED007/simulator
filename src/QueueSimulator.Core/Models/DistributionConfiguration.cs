@@ -7,12 +7,19 @@ namespace QueueSimulator.Core.Models;
 /// </summary>
 public sealed class DistributionConfiguration
 {
+    public const double MaximumPoissonLambda = 700.0;
     public DistributionType DistributionType { get; init; } = DistributionType.Exponential;
 
     /// <summary>
     /// Rate parameter (lambda or mu) for Exponential and Erlang distributions.
     /// </summary>
     public double Rate { get; init; } = 1.0;
+
+    /// <summary>Mean discrete interval count per step for Poisson arrivals.</summary>
+    public double PoissonLambda { get; init; } = 1.8;
+
+    /// <summary>Length of one discrete interval step in configured time units.</summary>
+    public double PoissonTimeStep { get; init; } = 1.0;
 
     /// <summary>
     /// Mean value for Deterministic or Normal distributions.
@@ -102,6 +109,22 @@ public sealed class DistributionConfiguration
                 if (Shape < 1 || !double.IsFinite(Rate) || Rate <= 0)
                 {
                     throw new ArgumentException($"{parameterName}: Erlang distribution requires Shape >= 1 and Rate > 0.", parameterName);
+                }
+                break;
+
+            case DistributionType.Poisson:
+                if (!double.IsFinite(PoissonLambda) || PoissonLambda <= 0 || PoissonLambda > MaximumPoissonLambda)
+                {
+                    throw new ArgumentException(
+                        $"{parameterName}: discrete Poisson lambda must be finite, greater than zero, and no greater than {MaximumPoissonLambda:G}.",
+                        parameterName);
+                }
+                if (!double.IsFinite(PoissonTimeStep) || PoissonTimeStep <= 0 ||
+                    !double.IsFinite(PoissonLambda * PoissonTimeStep) || PoissonLambda * PoissonTimeStep <= 0 ||
+                    !double.IsFinite(PoissonLambda * PoissonTimeStep * PoissonTimeStep) ||
+                    PoissonLambda * PoissonTimeStep * PoissonTimeStep <= 0)
+                {
+                    throw new ArgumentException($"{parameterName}: discrete Poisson time step and effective moments must be finite and positive.", parameterName);
                 }
                 break;
 

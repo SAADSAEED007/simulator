@@ -34,6 +34,10 @@
                 <TextBlock Text="{Binding MeanInputLabel}" Width="205" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Mean, UpdateSourceTrigger=PropertyChanged}" Width="105" />
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding IsPoisson, Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="{Binding PoissonLambdaLabel}" Width="205" VerticalAlignment="Center" />
+                <TextBox Text="{Binding PoissonLambda, UpdateSourceTrigger=PropertyChanged}" Width="105" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Visibility="{Binding IsUniform, Converter={StaticResource BoolVisibility}}">
                 <TextBlock Text="Minimum" Width="90" VerticalAlignment="Center" />
                 <TextBox Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="0,0,10,0" />
@@ -63,6 +67,8 @@
                 <TextBox Text="{Binding ObservationsText, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
             <TextBlock Text="{Binding GuidanceText}" Style="{StaticResource BodySecondary}" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding PoissonTimeStepDescription}" Style="{StaticResource BodySecondary}" Margin="0,4,0,0"
+                       Visibility="{Binding IsPoisson, Converter={StaticResource BoolVisibility}}" />
         </StackPanel>
     </GroupBox>
 </UserControl>

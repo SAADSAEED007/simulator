@@ -20,7 +20,11 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     public string ExponentialRateLabel => IsArrivalDistribution
         ? $"Arrival rate λ (per {TimeUnitPerLabel})" : $"Service rate μ (per {TimeUnitPerLabel})";
     public string MeanInputLabel => IsArrivalDistribution ? "Mean interarrival time" : "Mean service time";
-    public string TimeUnitDescription => $"Times are in {TimeUnitLabel}; rates are per {TimeUnitPerLabel}.";
+    public string PoissonLambdaLabel => "Mean discrete interval count (λ)";
+    public string PoissonTimeStepDescription => $"One step = {PoissonTimeStep:G6} {TimeUnitLabel}; zero arrival gaps are allowed.";
+    public string TimeUnitDescription => DistributionType == DistributionType.Poisson
+        ? $"Discrete intervals are measured in {TimeUnitLabel}."
+        : $"Times are in {TimeUnitLabel}; rates are per {TimeUnitPerLabel}.";
     private string ParameterName => IsArrivalDistribution ? "Mean interarrival time" : "Mean service time";
     private string RateParameterName => IsArrivalDistribution ? "Arrival rate λ" : "Service rate μ";
     private string _exponentialMeanInputText = "1";
@@ -79,6 +83,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     public string GuidanceText => DistributionType switch
     {
         DistributionType.Exponential => "Choose a positive mean or its equivalent positive rate.",
+        DistributionType.Poisson => "Enter the mean discrete count per time step; zero arrival gaps may occur.",
         DistributionType.Deterministic => $"Enter a positive {MeanInputLabel.ToLowerInvariant()} in {TimeUnitLabel}.",
         DistributionType.Uniform => $"Enter bounds in {TimeUnitLabel}: 0 ≤ minimum < maximum.",
         DistributionType.Normal => $"Enter mean and standard deviation in {TimeUnitLabel}; generated durations are truncated above zero.",
@@ -92,13 +97,16 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     {
         EditorTitle = editorTitle;
         IsArrivalDistribution = isArrivalDistribution;
-        SetAllowed(Enum.GetValues<DistributionType>().Where(type => type != DistributionType.General));
+        SetAllowed(Enum.GetValues<DistributionType>().Where(type => type != DistributionType.General &&
+            (isArrivalDistribution || type != DistributionType.Poisson)));
         Rate = initialRate;
         SetCanonicalRate(initialRate, updateMeanText: true);
     }
 
     [ObservableProperty] private DistributionType _distributionType = DistributionType.Exponential;
     [ObservableProperty] private double _rate = 1;
+    [ObservableProperty] private double _poissonLambda = 1.8;
+    [ObservableProperty] private double _poissonTimeStep = 1;
     [ObservableProperty] private bool _exponentialInputIsMean = true;
     [ObservableProperty] private double _mean = 1;
     [ObservableProperty] private double _standardDeviation = .1;
@@ -109,6 +117,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     [ObservableProperty] private string _observationsText = "1, 2, 3";
 
     public bool IsExponential => DistributionType == DistributionType.Exponential;
+    public bool IsPoisson => DistributionType == DistributionType.Poisson;
     public bool IsDeterministic => DistributionType == DistributionType.Deterministic;
     public bool IsUniform => DistributionType == DistributionType.Uniform;
     public bool IsNormal => DistributionType == DistributionType.Normal;
@@ -157,6 +166,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     partial void OnDistributionTypeChanged(DistributionType value)
     {
         OnPropertyChanged(nameof(IsExponential));
+        OnPropertyChanged(nameof(IsPoisson));
         OnPropertyChanged(nameof(IsDeterministic));
         OnPropertyChanged(nameof(IsUniform));
         OnPropertyChanged(nameof(IsNormal));
@@ -164,6 +174,13 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(IsErlang));
         OnPropertyChanged(nameof(IsEmpirical));
         OnPropertyChanged(nameof(GuidanceText));
+        OnPropertyChanged(nameof(TimeUnitDescription));
+    }
+
+    partial void OnPoissonTimeStepChanged(double value)
+    {
+        OnPropertyChanged(nameof(PoissonTimeStepDescription));
+        OnPropertyChanged(nameof(TimeUnitDescription));
     }
 
     public bool SetAllowed(IEnumerable<DistributionType> types)
@@ -183,7 +200,12 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         AvailableDistributions = Enum.GetValues<DistributionType>()
             .Where(type => type != DistributionType.General && _allowed.Contains(type)).ToArray();
         DistributionOptions = AvailableDistributions.Select(type => new DistributionDisplayOption(type,
-            type == DistributionType.Exponential && IsArrivalDistribution ? "Exponential (Poisson arrivals)" : type.ToString())).ToArray();
+            type switch
+            {
+                DistributionType.Exponential when IsArrivalDistribution => "Exponential (Poisson arrivals)",
+                DistributionType.Poisson => "Poisson (discrete interarrival)",
+                _ => type.ToString()
+            })).ToArray();
         OnPropertyChanged(nameof(AvailableDistributions));
         OnPropertyChanged(nameof(DistributionOptions));
         return selectionAdjusted;
@@ -198,6 +220,7 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(ExponentialRateLabel));
         OnPropertyChanged(nameof(MeanInputLabel));
         OnPropertyChanged(nameof(TimeUnitDescription));
+        OnPropertyChanged(nameof(PoissonTimeStepDescription));
         OnPropertyChanged(nameof(GuidanceText));
         OnPropertyChanged(nameof(ExponentialRateDescription));
     }
@@ -213,6 +236,8 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         {
             DistributionType = DistributionType,
             Rate = Rate,
+            PoissonLambda = PoissonLambda,
+            PoissonTimeStep = PoissonTimeStep,
             Mean = Mean,
             StandardDeviation = StandardDeviation,
             Variance = Variance,
@@ -229,6 +254,8 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
     {
         DistributionType = configuration.DistributionType;
         Rate = configuration.Rate;
+        PoissonLambda = configuration.PoissonLambda;
+        PoissonTimeStep = configuration.PoissonTimeStep;
         if (configuration.DistributionType == DistributionType.Exponential && double.IsFinite(configuration.Rate) && configuration.Rate > 0)
             SetCanonicalRate(configuration.Rate, updateMeanText: true);
         Mean = configuration.Mean;
@@ -274,6 +301,8 @@ public sealed partial class DistributionEditorViewModel : ObservableObject
         Variance *= factor * factor;
         Minimum *= factor;
         Maximum *= factor;
+        PoissonTimeStep *= factor;
+        OnPropertyChanged(nameof(PoissonTimeStepDescription));
         if (DistributionType == DistributionType.Empirical)
         {
             try { ObservationsText = string.Join(", ", ParseObservations().Select(value => (value * factor).ToString("G", CultureInfo.InvariantCulture))); }

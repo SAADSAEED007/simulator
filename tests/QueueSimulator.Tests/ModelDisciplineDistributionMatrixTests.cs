@@ -1,3 +1,4 @@
+using QueueSimulator.Core.Abstractions;
 using QueueSimulator.Core.Enums;
 using QueueSimulator.Core.Models;
 using QueueSimulator.Engine.Simulation;
@@ -12,19 +13,175 @@ public sealed class ModelDisciplineDistributionMatrixTests
         DistributionType.Normal, DistributionType.Gamma, DistributionType.Erlang, DistributionType.Empirical
     ];
 
+    private static readonly DistributionType[] GeneralArrivalTypes =
+        [.. ConcreteTypes, DistributionType.Poisson];
+
     public static IEnumerable<object[]> CompatibleConfigurations()
     {
         foreach (QueueingModelType model in Enum.GetValues<QueueingModelType>())
         {
             bool generalArrival = model is QueueingModelType.GG1 or QueueingModelType.GGC;
             bool generalService = model is QueueingModelType.MG1 or QueueingModelType.MGC or QueueingModelType.GG1 or QueueingModelType.GGC;
-            IEnumerable<DistributionType> arrivals = generalArrival ? ConcreteTypes : new[] { DistributionType.Exponential };
+            IEnumerable<DistributionType> arrivals = generalArrival ? GeneralArrivalTypes : new[] { DistributionType.Exponential };
             IEnumerable<DistributionType> services = generalService ? ConcreteTypes : new[] { DistributionType.Exponential };
             foreach (SchedulingDiscipline discipline in new[] { SchedulingDiscipline.FirstComeFirstServed, SchedulingDiscipline.PreemptivePriority })
             foreach (DistributionType arrival in arrivals)
             foreach (DistributionType service in services)
                 yield return [model, discipline, arrival, service];
         }
+    }
+
+    [Fact]
+    public void DiscretePoissonIsAcceptedOnlyForGeneralArrivalModelsAndNeverForService()
+    {
+        foreach (QueueingModelType model in new[] { QueueingModelType.GG1, QueueingModelType.GGC })
+        foreach (SchedulingDiscipline discipline in new[]
+                 { SchedulingDiscipline.FirstComeFirstServed, SchedulingDiscipline.PreemptivePriority })
+        {
+            var config = new SimulationConfiguration
+            {
+                ModelType = model,
+                ServerCount = model == QueueingModelType.GG1 ? 1 : 2,
+                Discipline = discipline,
+                MaxCustomers = 8,
+                MaxSimulationTime = null,
+                PriorityProbabilities = new Dictionary<int, double> { [1] = .5, [2] = .5 },
+                ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
+                ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = .5 }
+            };
+
+            config.Validate();
+            Assert.Equal(8, Run(config).TotalArrivals);
+
+            SimulationConfiguration poissonService = new()
+            {
+                ModelType = config.ModelType,
+                ServerCount = config.ServerCount,
+                Discipline = config.Discipline,
+                MaxCustomers = config.MaxCustomers,
+                MaxSimulationTime = config.MaxSimulationTime,
+                PriorityProbabilities = config.PriorityProbabilities,
+                ArrivalDistribution = config.ArrivalDistribution,
+                ServiceDistribution = new() { DistributionType = DistributionType.Poisson }
+            };
+            Assert.Throws<ArgumentException>(() => poissonService.Validate());
+        }
+
+        foreach (QueueingModelType model in new[] { QueueingModelType.MM1, QueueingModelType.MG1, QueueingModelType.MMC, QueueingModelType.MGC })
+        {
+            int servers = model is QueueingModelType.MMC or QueueingModelType.MGC ? 2 : 1;
+            var config = new SimulationConfiguration
+            {
+                ModelType = model,
+                ServerCount = servers,
+                MaxCustomers = 3,
+                ArrivalDistribution = new() { DistributionType = DistributionType.Poisson },
+                ServiceDistribution = new() { DistributionType = DistributionType.Exponential, Rate = 1 }
+            };
+            Assert.Throws<ArgumentException>(() => config.Validate());
+        }
+    }
+
+    [Fact]
+    public void ZeroIntervalsCreateSimultaneousFcfsArrivalsAndPreserveZeroStatistics()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            Discipline = SchedulingDiscipline.FirstComeFirstServed,
+            MaxCustomers = 4,
+            MaxSimulationTime = null,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = 1 }
+        };
+        var engine = new DiscreteEventSimulationEngine(new SimulationClock(), new FutureEventList(),
+            new CustomerQueue(), new ServerPool(), new StatisticsCollector(),
+            arrivalSampler: new SequenceSampler(0));
+
+        engine.Initialize(configuration);
+        SimulationStatistics result = engine.RunToCompletion();
+
+        Assert.Equal(new[] { 0d, 0d, 0d, 0d }, result.CustomerResults.Select(customer => customer.ArrivalTime));
+        Assert.Equal(new double?[] { null, 0, 0, 0 }, result.CustomerResults.Select(customer => customer.InterarrivalTime));
+        Assert.Equal(0, result.AverageInterarrivalTime);
+        Assert.Equal(new[] { 1, 2, 3, 4 }, result.GanttSegments.Select(segment => segment.CustomerId));
+        Assert.Equal(4, result.TotalArrivals);
+        Assert.Equal(4, result.CompletedCustomers);
+    }
+
+    [Fact]
+    public void SimultaneousPoissonPriorityArrivalCanPreemptAndResumeService()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            Discipline = SchedulingDiscipline.PreemptivePriority,
+            RandomSeed = 2,
+            PriorityProbabilities = new Dictionary<int, double> { [1] = .5, [2] = .5 },
+            MaxCustomers = 2,
+            MaxSimulationTime = null,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = .001 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = 2 }
+        };
+        var engine = new DiscreteEventSimulationEngine(new SimulationClock(), new FutureEventList(),
+            new CustomerQueue(), new ServerPool(), new StatisticsCollector());
+
+        engine.Initialize(configuration);
+        SimulationStatistics result = engine.RunToCompletion();
+
+        Assert.Equal(new[] { 0d, 0d }, result.CustomerResults.Select(customer => customer.ArrivalTime));
+        Assert.Equal(1, result.PreemptionCount);
+        Assert.Equal(1, result.CustomerResults.Single(customer => customer.Id == 1).PreemptionCount);
+        Assert.Equal(new[] { (1, 0d, 0d, true), (2, 0d, 2d, false), (1, 2d, 4d, false) },
+            result.GanttSegments.Select(segment => (segment.CustomerId, segment.StartTime, segment.EndTime, segment.WasPreempted)));
+    }
+
+    [Fact]
+    public void ZeroIntervalsStillAllowHorizonTerminationAndRecordArrivalGaps()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            MaxCustomers = null,
+            MaxSimulationTime = 1.5,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = .25 }
+        };
+        var engine = new DiscreteEventSimulationEngine(new SimulationClock(), new FutureEventList(),
+            new CustomerQueue(), new ServerPool(), new StatisticsCollector(),
+            arrivalSampler: new SequenceSampler(0, 0, 1, 1));
+
+        engine.Initialize(configuration);
+        SimulationStatistics result = engine.RunToCompletion();
+
+        Assert.Equal(SimulationTerminationReason.MaximumSimulationTimeReached, engine.TerminationReason);
+        Assert.Equal(1.5, result.TotalSimulationTime);
+        Assert.Equal(4, result.TotalArrivals);
+        Assert.Equal(new double?[] { null, 0, 0, 1 }, result.CustomerResults.Select(customer => customer.InterarrivalTime));
+    }
+
+    [Fact]
+    public void PositiveIntervalThatCannotAdvanceLargeClockIsRejectedInsteadOfLooping()
+    {
+        var configuration = new SimulationConfiguration
+        {
+            ModelType = QueueingModelType.GG1,
+            ServerCount = 1,
+            MaxCustomers = 3,
+            MaxSimulationTime = null,
+            ArrivalDistribution = new() { DistributionType = DistributionType.Poisson, PoissonLambda = 1.8 },
+            ServiceDistribution = new() { DistributionType = DistributionType.Deterministic, Mean = 1 }
+        };
+        var engine = new DiscreteEventSimulationEngine(new SimulationClock(), new FutureEventList(),
+            new CustomerQueue(), new ServerPool(), new StatisticsCollector(),
+            arrivalSampler: new SequenceSampler(1, double.Epsilon));
+
+        engine.Initialize(configuration);
+
+        Assert.Throws<InvalidOperationException>(() => engine.RunToCompletion());
     }
 
     [Theory]
@@ -174,6 +331,7 @@ public sealed class ModelDisciplineDistributionMatrixTests
         DistributionType.Normal => new() { DistributionType = type, Mean = isArrival ? .25 : .5, StandardDeviation = isArrival ? .02 : .03 },
         DistributionType.Gamma => new() { DistributionType = type, Mean = isArrival ? .25 : .5, Variance = isArrival ? .03 : .05 },
         DistributionType.Erlang => new() { DistributionType = type, Shape = 2, Rate = isArrival ? 8 : 4 },
+        DistributionType.Poisson => new() { DistributionType = type, PoissonLambda = 1.8 },
         DistributionType.Empirical => new() { DistributionType = type, Observations = isArrival ? [.2, .3] : [.4, .6] },
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
@@ -184,5 +342,20 @@ public sealed class ModelDisciplineDistributionMatrixTests
             new CustomerQueue(), new ServerPool(), new StatisticsCollector());
         engine.Initialize(configuration);
         return engine.RunToCompletion();
+    }
+
+    private sealed class SequenceSampler(params double[] values) : IDistributionSampler
+    {
+        private readonly Queue<double> _values = new(values);
+        private double _last = values[^1];
+
+        public DistributionType DistributionType => DistributionType.Poisson;
+        public DistributionMoments Moments => new(1.8, 1.8);
+
+        public double Sample(IRandomSource randomSource)
+        {
+            if (_values.Count > 0) _last = _values.Dequeue();
+            return _last;
+        }
     }
 }

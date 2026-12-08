@@ -144,8 +144,8 @@ public sealed class SimulationConfiguration
         bool arrivalExponential = ArrivalDistribution.DistributionType == DistributionType.Exponential;
         bool serviceExponential = ServiceDistribution.DistributionType == DistributionType.Exponential;
         bool singleServer = ModelType is QueueingModelType.MM1 or QueueingModelType.MG1 or QueueingModelType.GG1;
-        bool generalArrival = IsConcreteDistribution(ArrivalDistribution.DistributionType);
-        bool generalService = IsConcreteDistribution(ServiceDistribution.DistributionType);
+        bool generalArrival = IsConcreteArrivalDistribution(ArrivalDistribution.DistributionType);
+        bool generalService = IsConcreteServiceDistribution(ServiceDistribution.DistributionType);
 
         if (ModelType is QueueingModelType.MM1 or QueueingModelType.MMC && (!arrivalExponential || !serviceExponential))
         {
@@ -166,7 +166,12 @@ public sealed class SimulationConfiguration
         }
     }
 
-    private static bool IsConcreteDistribution(DistributionType type) =>
+    private static bool IsConcreteArrivalDistribution(DistributionType type) =>
+        type is DistributionType.Exponential or DistributionType.Deterministic or DistributionType.Uniform or
+        DistributionType.Normal or DistributionType.Gamma or DistributionType.Erlang or DistributionType.Empirical or
+        DistributionType.Poisson;
+
+    private static bool IsConcreteServiceDistribution(DistributionType type) =>
         type is DistributionType.Exponential or DistributionType.Deterministic or DistributionType.Uniform or
         DistributionType.Normal or DistributionType.Gamma or DistributionType.Erlang or DistributionType.Empirical;
 
@@ -181,6 +186,7 @@ public sealed class SimulationConfiguration
             ? configuration.GammaShape * configuration.Scale
             : configuration.Mean,
         DistributionType.Erlang => configuration.Shape / configuration.Rate,
+        DistributionType.Poisson => configuration.PoissonLambda * configuration.PoissonTimeStep,
         DistributionType.Empirical => configuration.Observations!.Average(),
         _ => throw new NotSupportedException("A concrete distribution is required for stability information.")
     };

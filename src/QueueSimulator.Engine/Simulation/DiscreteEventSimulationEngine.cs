@@ -11,6 +11,7 @@ namespace QueueSimulator.Engine.Simulation;
 /// </summary>
 public sealed class DiscreteEventSimulationEngine : ISimulationEngine
 {
+    private const int MaximumConsecutiveZeroInterarrivalSamples = 1_000_000;
     private readonly ISimulationClock _clock;
     private readonly IFutureEventList _futureEventList;
     private readonly ICustomerQueue _customerQueue;
@@ -28,6 +29,7 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
     private int _nextCustomerId;
     private int _generatedCustomers;
     private long _nextArrivalSequence;
+    private int _consecutiveZeroInterarrivalSamples;
 
     public DiscreteEventSimulationEngine(
         ISimulationClock clock,
@@ -101,6 +103,7 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
         _nextCustomerId = 1;
         _generatedCustomers = 0;
         _nextArrivalSequence = 1;
+        _consecutiveZeroInterarrivalSamples = 0;
 
         if (configuration.ManualCustomers is not null)
         {
@@ -341,9 +344,28 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
         }
 
         double interarrival = _arrivalSampler!.Sample(_randomSource!);
+        if (!double.IsFinite(interarrival) || interarrival < 0)
+        {
+            throw new InvalidOperationException("Interarrival duration must be finite and non-negative.");
+        }
+
+        if (interarrival == 0)
+        {
+            _consecutiveZeroInterarrivalSamples++;
+            if (_consecutiveZeroInterarrivalSamples > MaximumConsecutiveZeroInterarrivalSamples)
+            {
+                throw new InvalidOperationException(
+                    $"More than {MaximumConsecutiveZeroInterarrivalSamples:N0} consecutive zero interarrival samples prevented simulation time from advancing.");
+            }
+        }
+        else
+        {
+            _consecutiveZeroInterarrivalSamples = 0;
+        }
+
         double arrivalTime = fromTime + interarrival;
 
-        if (!double.IsFinite(arrivalTime) || arrivalTime <= fromTime)
+        if (!double.IsFinite(arrivalTime) || arrivalTime < fromTime || (interarrival > 0 && arrivalTime <= fromTime))
         {
             throw new InvalidOperationException("Interarrival duration is too small or too large to produce a future simulation timestamp.");
         }
