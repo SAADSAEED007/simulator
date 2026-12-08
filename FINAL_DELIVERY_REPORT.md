@@ -1,7 +1,7 @@
 # Final Delivery Report — QueueSimulator
 
-**Verification date:** 8 December 2026  
-**Project:** `D:\simultor`  
+**Verification date:** 8 December 2026
+**Project:** `D:\simultor`
 **Branch:** `ui-ux-redesign`
 
 ## Release summary
